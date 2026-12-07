@@ -138,6 +138,25 @@ printf 'https://t.localhost:8443 {\n\ttls /etc/caddy/tls/t.pem /etc/caddy/tls/t.
 check "site using /etc/caddy/tls validates and installs" site install t "$work/t.caddy"
 check "t answers over https with the mounted cert" sh -c 'sleep 1; [ "$(curl -sk -m 3 --resolve t.localhost:8443:127.0.0.1 https://t.localhost:8443/)" = t ]'
 
+# --- global snippets: install-global / remove-global (used by cloudflare.sh) -------------------
+printf 'servers {\n\ttrusted_proxies static 10.0.0.0/8\n}\n' > "$work/g.caddy"
+check "install-global g: exit 0" site install-global g "$work/g.caddy"
+check "g.caddy in global.d, mode 644" sh -c 'cmp -s "$0" "$1" && [ "$(stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1")" = 644 ]' "$work/g.caddy" "$edge/global.d/g.caddy"
+check "sites unaffected by install-global" get a.localhost a2
+out=$(site install-global g "$work/g.caddy" 2>&1) || true
+check "unchanged install-global: says unchanged" [ "$out" = "global snippet g unchanged" ]
+printf 'servers {\n\tbogus_server_option on\n}\n' > "$work/g-bad.caddy"
+rc=0; site install-global g "$work/g-bad.caddy" >/dev/null 2>&1 || rc=$?
+check "install-global broken: exit 1" [ "$rc" -eq 1 ]
+check "install-global broken: old g.caddy kept" cmp -s "$work/g.caddy" "$edge/global.d/g.caddy"
+printf 'servers {\n\ttrusted_proxies static 10.0.0.0/16\n}\n' > "$work/g2.caddy"
+check "install-global g2: exit 0" site install-global g "$work/g2.caddy"
+check "global.d keeps g.caddy.previous" cmp -s "$work/g.caddy" "$edge/global.d/g.caddy.previous"
+check "sites dir untouched by install-global" [ ! -e "$edge/sites/g.caddy" ]
+check "remove-global g: exit 0" site remove-global g
+check "g.caddy gone" [ ! -e "$edge/global.d/g.caddy" ]
+check "a answers after remove-global" get a.localhost a2
+
 # --- bad input ------------------------------------------------------------------------------
 rc=0; site install A_b "$work/a.caddy" >/dev/null 2>&1 || rc=$?
 check "invalid name refused (exit 2)" [ "$rc" -eq 2 ]

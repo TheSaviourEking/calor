@@ -1,10 +1,11 @@
 # Server kit
 
 The app-agnostic scripts that set up and look after any of the founder's servers: the shared
-edge (Caddy), base system setup, the site installer and weekly cleanup. Nothing here knows about
-one app; each app's own deploy files live in that app's repo (Calor: `deploy/`). Calor uses the
-kit first; Settle copies it in January 2027, so the interfaces below stay as they are, and every
-difference from the Settle plan is listed under "Changes from the Settle plan".
+edge (Caddy), base system setup, the site installer, weekly cleanup and an opt-in Cloudflare
+mode. Nothing here knows about one app; each app's own deploy files live in that app's repo
+(Calor: `deploy/`). Calor uses the kit first; Settle copies it in January 2027, so the
+interfaces below stay as they are, and every difference from the Settle plan is listed under
+"Changes from the Settle plan".
 
 | File | Installed as | What it is |
 |---|---|---|
@@ -13,6 +14,8 @@ difference from the Settle plan is listed under "Changes from the Settle plan".
 | `edge/Caddyfile` | `/srv/edge/Caddyfile` | global options, then every site file |
 | `edge-site.sh` | run by an app's rollout | installs or removes one site file, safely |
 | `cleanup.sh` | weekly by cron | removes unneeded image tags and old build cache |
+| `cloudflare.sh` | by hand, monthly by cron, at boot by the unit | opt-in Cloudflare mode: Cloudflare-only origin, real visitor addresses |
+| `server-kit-firewall.service` | `/etc/systemd/system/server-kit-firewall.service` | re-applies the Cloudflare rules after Docker starts (installed, not enabled) |
 | `cron` | `/etc/cron.d/server-kit` | the kit's timed jobs |
 | `journald.conf` | `/etc/systemd/journald.conf.d/server-kit.conf` | journald 200M |
 | `sysctl-server-kit.conf` | `/etc/sysctl.d/90-server-kit.conf` | `vm.swappiness=10` |
@@ -56,8 +59,9 @@ Ubuntu only. Safe to rerun: it prints each thing it changed, and a rerun prints
    `/srv/<app>-staging` (700, `deploy`), `/etc/server-kit` (700), `/etc/server-kit/tls` (700),
    `/var/lib/server-kit`.
 10. The installed kit in `/usr/local/lib/server-kit/`, `/etc/sudoers.d/server-kit` (checked
-    with `visudo -cf` before it is put in place; an invalid file is never installed) and
-    `/etc/cron.d/server-kit`.
+    with `visudo -cf` before it is put in place; an invalid file is never installed),
+    `/etc/cron.d/server-kit`, and `/etc/systemd/system/server-kit-firewall.service`
+    (`systemctl daemon-reload` when it changed; never enabled here, see Cloudflare mode).
 11. Docker networks `edge-<app>` and `edge-<app>-staging` (label `server-kit.edge=1`).
 12. The edge files in `/srv/edge`, including the generated `networks.yml`, which lists every
     network carrying that label, so a run for one app never drops another app's network.
@@ -92,6 +96,8 @@ without loading anything.
 ```sh
 edge-site.sh install <name> <file>    # -> /srv/edge/sites/<name>.caddy
 edge-site.sh remove <name>
+edge-site.sh install-global <name> <file>   # -> /srv/edge/global.d/<name>.caddy (root)
+edge-site.sh remove-global <name>
 ```
 
 `<name>` matches `^[a-z0-9-]+$`. The change is made in a temp copy of `sites/` and checked with
@@ -105,6 +111,86 @@ previous file is put back (or the new one removed), the edge reloaded again, exi
 identical file is left alone (`site <name> unchanged`, no reload). It refuses, changing
 nothing, when the edge is not running. Runs as root or `deploy`. Exit 0 done, 1 refused or
 failed, 2 usage.
+
+`install-global` and `remove-global` do the same for a snippet of global options in
+`global.d/` (validated with the whole config, written with `<name>.caddy.previous` kept,
+reloaded, restored on a failed reload, same lock). `global.d` belongs to root, so they need
+root; `cloudflare.sh` is their user.
+
+## Cloudflare mode (cloudflare.sh)
+
+Opt-in, per server, for a server whose sites are all proxied by Cloudflare (the Calor
+server). A server not behind Cloudflare never runs `enable`, and then the unit is installed but
+disabled, and the cron line and the unit do nothing. As root:
+
+```sh
+/usr/local/lib/server-kit/cloudflare.sh enable    # writes the marker, refresh, enables the unit
+/usr/local/lib/server-kit/cloudflare.sh refresh   # monthly by cron (1st, 05:17)
+/usr/local/lib/server-kit/cloudflare.sh apply     # by server-kit-firewall.service after Docker starts
+/usr/local/lib/server-kit/cloudflare.sh disable
+```
+
+- **Marker** `/etc/server-kit/cloudflare.enabled`: written by `enable`, removed by `disable`.
+  Without it `refresh` and `apply` log "not enabled" and exit 0.
+- **`refresh`** fetches `CF_IPS_URL` (default `https://www.cloudflare.com/ips-v4`, at most 64 KB,
+  30 s). CR characters and blank lines are dropped; the result is accepted only if every line is
+  an IPv4 CIDR and there are at least 10. Otherwise it logs, exits 1 and changes nothing. On a
+  good list it builds `global.d/cloudflare.caddy`:
+
+  ```
+  # Written by cloudflare.sh from /etc/server-kit/cloudflare-ips-v4.txt. Do not edit.
+  servers {
+  	trusted_proxies static <range> <range> ...
+  	client_ip_headers CF-Connecting-IP
+  }
+  ```
+
+  and installs it with `edge-site.sh install-global cloudflare` (validate, write, reload,
+  restore on failure). If the edge refuses it, or is not running when the snippet changed,
+  `refresh` exits 1 and the list and rules stay as they were. Then it writes
+  `/etc/server-kit/cloudflare-ips-v4.txt` (644) and runs `apply`. An unchanged list leaves the
+  snippet alone, so the edge is not reloaded.
+- **`apply`** refuses (exit 1, rules untouched) when the list is missing, empty or invalid,
+  when there is no `DOCKER-USER` chain (Docker not running), or when the public interface cannot
+  be found. The public interface is `CF_IFACE`, by default the `dev` of `ip route show default`.
+  It builds ipset `server-kit-cf` (`hash:net family inet`) under the temp name
+  `server-kit-cf-new`, swaps it in with `ipset swap` and destroys the temp set, so the set is
+  never empty or missing while a DROP rule exists. Then, in one `iptables-restore --noflush`
+  transaction, it deletes every `DOCKER-USER` rule carrying comment `server-kit-cf` and inserts
+  these at the top of the chain, in order (every one carries `-m comment --comment server-kit-cf`):
+
+  ```
+  -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN
+  -p tcp|udp -m set --match-set server-kit-cf src -m conntrack --ctorigdstport 80|443 -j RETURN
+  -i <public iface> -p tcp|udp -m conntrack --ctorigdstport 80|443 -j DROP
+  ```
+
+  (4 RETURN and 4 DROP rules: one each for tcp/udp and 80/443; the conntrack match takes one
+  port, not a list.) Docker publishes the edge's ports through DNAT, so in `DOCKER-USER` the
+  destination port is already the container's; `--ctorigdstport` matches the port the visitor
+  connected to. Rules without the comment are never touched. Rerunning gives the same rules.
+- **`server-kit-firewall.service`**: oneshot, `RemainAfterExit=yes`, `After=`, `Requires=` and
+  `PartOf=docker.service`, `WantedBy=multi-user.target docker.service`, runs `apply`. The set and
+  the rules live only in the kernel, so they are gone after a reboot; the unit puts them back
+  once Docker is up, and again whenever Docker restarts or is started (Docker may rebuild its
+  chains). Between Docker starting and the unit running (a second or two at boot) the edge is
+  open to everyone, as without Cloudflare mode.
+- **`disable`** removes the marker, runs `systemctl disable --now` on the unit, deletes the
+  tagged rules (one transaction), destroys the set and removes the snippet with
+  `edge-site.sh remove-global cloudflare`. If a step fails it still does the others and exits
+  1 (rerun it, for example once the edge is running). It leaves the list file and the unit
+  file (setup.sh owns that one).
+- **`enable`** writes the marker, runs `refresh` (on failure it removes the marker again, if
+  it was not there before, and exits 1), then `systemctl enable --now server-kit-firewall.service`.
+- **IPv4 only.** The edge publishes `0.0.0.0:80/443` only, so nothing on the server answers
+  80/443 over IPv6 and there is no IPv6 path to the edge to filter. If the edge ever publishes
+  on IPv6, this needs an `ip6tables` twin with `https://www.cloudflare.com/ips-v6`.
+- **SSH (22) is never touched**: the rules match only original destination ports 80 and 443,
+  only in `DOCKER-USER` (forwarded traffic to containers), never `INPUT`.
+- Logs go to stdout and `logger -t server-kit-cloudflare`; nothing it handles is secret. One
+  run at a time (`flock` on `/etc/server-kit/.cloudflare.lock`, up to 120 s); the snippet
+  change also takes `edge-site.sh`'s lock.
+- Exit 0 done or nothing to do, 1 refused or failed (current rules and files kept), 2 usage.
 
 ## cleanup.sh
 
@@ -138,6 +224,7 @@ sh kit/test/edge.sh      # edge + edge-site.sh, edge on 127.0.0.1:8080/8443, pro
 sh kit/test/edge-nonroot.sh  # edge-site.sh as deploy, server layout, inside docker:29-dind
 sh kit/test/setup.sh     # setup.sh in a throwaway ubuntu:26.04 with the Docker socket mounted
 sh kit/test/cleanup.sh   # cleanup.sh inside docker:29-dind (never touches local images)
+sh kit/test/cloudflare.sh  # firewall in a privileged ubuntu:26.04, then the real edge in docker:29-dind
 ```
 
 Test-only switches (never set on a server):
@@ -147,6 +234,8 @@ Test-only switches (never set on a server):
   sshd is installed and `SETUP_ROOT` is empty.
 - `edge-site.sh`: `EDGE_DIR`, `SITES_DIR`, `TLS_DIR`, `EDGE_PROJECT`, `EDGE_SITE_LOCK_WAIT`.
 - `cleanup.sh`: `SRV_ROOT`, `IMAGES_FILE`.
+- `cloudflare.sh`: `EDGE_SITE` (the `edge-site.sh` to call; the firewall test uses a stub) and
+  `EDGE_DIR` (passed on to `edge-site.sh`). `CF_IPS_URL` and `CF_IFACE` are real settings.
 
 ## Calor design calls (recorded here as the plan requires)
 
@@ -217,3 +306,26 @@ My calls:
     `sshd -t` still runs when sshd is installed. (`SETUP_ROOT` is in the Settle plan.)
 18. The repo's `.gitignore` has a bare `test` rule; `!/kit/test/` was added after it so the kit's
     tests are tracked (Settle's repo needs the same if it ignores `test`).
+
+Interfaces (from the Calor plan, Task 5):
+19. **New, not in the Settle plan at all:** Cloudflare mode, documented above: `cloudflare.sh
+    enable|refresh|apply|disable`, `server-kit-firewall.service` (installed by `setup.sh`, never
+    enabled by it), the monthly cron line `17 5 1 * *` (`cloudflare.sh refresh`), the marker
+    `/etc/server-kit/cloudflare.enabled`, the list `/etc/server-kit/cloudflare-ips-v4.txt`, the
+    snippet `/srv/edge/global.d/cloudflare.caddy`, ipset `server-kit-cf` and the `DOCKER-USER`
+    rules tagged `server-kit-cf`. Opt-in: on a server that never runs `enable` (Settle's, which
+    is not behind Cloudflare) none of it does anything.
+
+My calls:
+20. `edge-site.sh install-global|remove-global` write `global.d/<name>.caddy` with the same
+    validate, write, reload and restore steps and the same lock as site files, so `cloudflare.sh`
+    reuses them instead of a second copy of that logic.
+21. The unit is also `Requires=docker.service` and `WantedBy=docker.service` (besides `After=`,
+    `PartOf=` and `multi-user.target`): `PartOf` covers a Docker restart, `WantedBy` a Docker
+    stop and start, so the rules come back either way.
+22. `refresh` installs the snippet before it writes the list or touches the rules: if the edge
+    refuses it (or is down while the snippet changed) nothing changes. CR characters and blank
+    lines in the download are dropped before the check.
+23. `disable` disables the unit rather than deleting its file (`setup.sh` would reinstall it),
+    and keeps the downloaded list.
+24. Test-only override `EDGE_SITE`; the firewall test stubs `systemctl`.

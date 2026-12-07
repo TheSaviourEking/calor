@@ -64,6 +64,8 @@ check_files() { # check_files <root> <label>
   check "$l: sudoers exact, 440" sh -c 'printf "deploy ALL=(root) NOPASSWD: /usr/local/lib/server-kit/backup.sh *\n" | cmp -s - "$0" && [ "$(stat -c %a "$0")" = 440 ]' "$R/etc/sudoers.d/server-kit"
   check "$l: sudoers valid" visudo -cqf "$R/etc/sudoers.d/server-kit"
   check "$l: cron installed, 644" sh -c 'cmp -s /kit/cron "$0" && [ "$(stat -c %a "$0")" = 644 ]' "$R/etc/cron.d/server-kit"
+  check "$l: firewall unit installed, 644" sh -c 'cmp -s /kit/server-kit-firewall.service "$0" && [ "$(stat -c %a "$0")" = 644 ]' "$R/etc/systemd/system/server-kit-firewall.service"
+  check "$l: firewall unit not enabled" sh -c '[ -z "$(find "$0/etc/systemd/system" -name server-kit-firewall.service -path "*.wants/*" 2>/dev/null)" ]' "$R"
   check "$l: edge compose.yml installed" cmp -s /kit/edge/compose.yml "$R/srv/edge/compose.yml"
   check "$l: edge Caddyfile installed" cmp -s /kit/edge/Caddyfile "$R/srv/edge/Caddyfile"
   check "$l: networks.yml lists both networks" sh -c 'grep -q "^  edge-kittest:" "$0" && grep -q "^  edge-kittest-staging:" "$0" && grep -q "      - edge-kittest$" "$0"' "$R/srv/edge/networks.yml"

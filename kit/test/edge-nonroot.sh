@@ -97,6 +97,12 @@ rc=0; as_deploy 'EDGE_SITE_LOCK_WAIT=2 sh /kit/edge-site.sh install b /tmp/b.cad
 check "lock released: install b succeeds" [ "$rc" -eq 0 ]
 check "b answers" get b.localhost b
 
+# global.d belongs to root: deploy cannot install a global snippet.
+printf 'servers {\n\ttrusted_proxies static 10.0.0.0/8\n}\n' > /tmp/g.caddy; chmod 644 /tmp/g.caddy
+rc=0; as_deploy 'sh /kit/edge-site.sh install-global g /tmp/g.caddy' >/dev/null 2>&1 || rc=$?
+check "deploy install-global: exit 1" [ "$rc" -eq 1 ]
+check "no g.caddy in global.d" [ ! -e /srv/edge/global.d/g.caddy ]
+
 check "deploy removes a: exit 0" as_deploy 'sh /kit/edge-site.sh remove a'
 check "a.caddy gone" [ ! -e /srv/edge/sites/a.caddy ]
 

@@ -5,3 +5,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 # Weekly: remove image tags nobody needs, prune old build cache.
 30 4 * * 0 root /usr/local/lib/server-kit/cleanup.sh >/dev/null 2>&1
+
+# Monthly: Cloudflare's IPv4 ranges for the origin firewall and the edge's trusted proxies.
+# Does nothing unless Cloudflare mode is enabled (cloudflare.sh enable).
+17 5 1 * * root /usr/local/lib/server-kit/cloudflare.sh refresh >/dev/null 2>&1

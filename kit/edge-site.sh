@@ -3,11 +3,15 @@
 # config it cannot load.
 #   edge-site.sh install <name> <file>   -> /srv/edge/sites/<name>.caddy
 #   edge-site.sh remove <name>
-# <name> matches ^[a-z0-9-]+$ (for example calor, calor-staging).
+#   edge-site.sh install-global <name> <file>   -> /srv/edge/global.d/<name>.caddy (root)
+#   edge-site.sh remove-global <name>
+# <name> matches ^[a-z0-9-]+$ (for example calor, calor-staging). The -global actions handle a
+# snippet of server-wide global options in global.d (cloudflare.sh's trusted-proxy snippet)
+# the same way as a site file.
 #
-# The change is made first in a temp copy of sites/ and checked with `caddy validate` in a
+# The change is made first in a temp copy of sites/ (or global.d/) and checked with `caddy validate` in a
 # throwaway caddy container that sees the edge's Caddyfile, global.d and tls dir, so a broken
-# file never reaches sites/. Then it is written into sites/ (the old file kept as
+# file never reaches sites/. Then it is written into place (the old file kept as
 # <name>.caddy.previous) and the edge is reloaded; if the reload fails, the old file is put
 # back (or the new one removed) and the edge reloaded again, exit 1.
 # Run as root or as a member of the docker group (deploy).
@@ -27,7 +31,7 @@ case "$EDGE_SITE_LOCK_WAIT" in ''|*[!0-9]*) echo "edge-site: EDGE_SITE_LOCK_WAIT
 CADDY_IMAGE=caddy:2.10.2-alpine
 
 usage() {
-  echo "usage: edge-site.sh install <name> <file> | remove <name>" >&2
+  echo "usage: edge-site.sh install|install-global <name> <file> | remove|remove-global <name>" >&2
   exit 2
 }
 die() {
@@ -42,20 +46,28 @@ case "$name" in
   ''|*[!a-z0-9-]*) echo "edge-site: invalid name (must match ^[a-z0-9-]+\$)" >&2; usage ;;
 esac
 case "$action" in
-  install)
+  install|install-global)
     [ $# -eq 3 ] || usage
     src=$3
     [ -f "$src" ] && [ -r "$src" ] || { echo "edge-site: cannot read $src" >&2; exit 2; }
     ;;
-  remove)
+  remove|remove-global)
     [ $# -eq 2 ] || usage
     ;;
   *) usage ;;
 esac
+# op: install or remove; dest: the directory the file lives in.
+op=${action%-global}
+if [ "$op" = "$action" ]; then
+  dest=$SITES_DIR; what="site $name"
+else
+  dest=$EDGE_DIR/global.d; what="global snippet $name"
+fi
 
 [ -d "$SITES_DIR" ] || die "no sites dir $SITES_DIR"
 [ -f "$EDGE_DIR/Caddyfile" ] || die "no $EDGE_DIR/Caddyfile"
 [ -d "$EDGE_DIR/global.d" ] || die "no $EDGE_DIR/global.d"
+[ -w "$dest" ] || die "cannot write $dest (global snippets need root)"
 # TLS_DIR is not checked here: /etc/server-kit is 700 root, so deploy cannot see it. The
 # validate container mounts it with --mount, which refuses a missing source (a -v mount would
 # create it empty), so a missing tls dir fails validation and changes nothing.
@@ -74,15 +86,15 @@ if command -v flock >/dev/null 2>&1; then
   done
 fi
 
-live="$SITES_DIR/$name.caddy"
-prev="$SITES_DIR/$name.caddy.previous"
+live="$dest/$name.caddy"
+prev="$dest/$name.caddy.previous"
 
-if [ "$action" = install ] && [ -f "$live" ] && cmp -s "$src" "$live"; then
-  echo "site $name unchanged"
+if [ "$op" = install ] && [ -f "$live" ] && cmp -s "$src" "$live"; then
+  echo "$what unchanged"
   exit 0
 fi
-if [ "$action" = remove ] && [ ! -e "$live" ]; then
-  echo "site $name not installed, nothing to remove"
+if [ "$op" = remove ] && [ ! -e "$live" ]; then
+  echo "$what not installed, nothing to remove"
   exit 0
 fi
 
@@ -93,30 +105,31 @@ edge=$(docker ps -q --filter "label=com.docker.compose.project=$EDGE_PROJECT" \
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/edge-site.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 130' INT TERM
-mkdir "$tmp/sites" "$tmp/orig"
-# Only *.caddy files are imported; copy those (and keep originals for a restore).
-for f in "$SITES_DIR"/*.caddy "$SITES_DIR"/*.caddy.previous; do
-  [ -f "$f" ] || continue
-  cp "$f" "$tmp/orig/"
-  case "$f" in *.caddy) cp "$f" "$tmp/sites/" ;; esac
-done
-if [ "$action" = install ]; then
-  cp "$src" "$tmp/sites/$name.caddy"
+mkdir "$tmp/sites" "$tmp/global.d" "$tmp/orig"
+# Only *.caddy files are imported; copy those of both dirs (and keep the originals of the dir
+# being changed, for a restore).
+for f in "$SITES_DIR"/*.caddy; do [ ! -f "$f" ] || cp "$f" "$tmp/sites/"; done
+for f in "$EDGE_DIR/global.d"/*.caddy; do [ ! -f "$f" ] || cp "$f" "$tmp/global.d/"; done
+for f in "$dest"/*.caddy "$dest"/*.caddy.previous; do [ ! -f "$f" ] || cp "$f" "$tmp/orig/"; done
+staged=$tmp/sites
+[ "$dest" = "$SITES_DIR" ] || staged=$tmp/global.d
+if [ "$op" = install ]; then
+  cp "$src" "$staged/$name.caddy"
 else
-  rm -f "$tmp/sites/$name.caddy"
+  rm -f "$staged/$name.caddy"
 fi
-chmod 755 "$tmp/sites"
-chmod 644 "$tmp/sites"/* 2>/dev/null || true
+chmod 755 "$tmp/sites" "$tmp/global.d"
+chmod 644 "$tmp/sites"/* "$tmp/global.d"/* 2>/dev/null || true
 
 if ! docker run --rm --network none \
     --mount "type=bind,src=$EDGE_DIR/Caddyfile,dst=/etc/caddy/Caddyfile,readonly" \
     --mount "type=bind,src=$tmp/sites,dst=/etc/caddy/sites,readonly" \
-    --mount "type=bind,src=$EDGE_DIR/global.d,dst=/etc/caddy/global.d,readonly" \
+    --mount "type=bind,src=$tmp/global.d,dst=/etc/caddy/global.d,readonly" \
     --mount "type=bind,src=$TLS_DIR,dst=/etc/caddy/tls,readonly" \
     "$CADDY_IMAGE" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile \
     > "$tmp/validate.log" 2>&1; then
   tail -n 5 "$tmp/validate.log" >&2
-  die "validation failed with $name $( [ "$action" = install ] && echo installed || echo removed ); nothing changed"
+  die "validation failed with $what $( [ "$op" = install ] && echo installed || echo removed ); nothing changed"
 fi
 
 reload() {
@@ -127,19 +140,19 @@ reload() {
 restore() {
   for f in "$name.caddy" "$name.caddy.previous"; do
     if [ -f "$tmp/orig/$f" ]; then
-      cp "$tmp/orig/$f" "$SITES_DIR/$f.restore" && mv -f "$SITES_DIR/$f.restore" "$SITES_DIR/$f"
+      cp "$tmp/orig/$f" "$dest/$f.restore" && mv -f "$dest/$f.restore" "$dest/$f"
     else
-      rm -f "$SITES_DIR/$f"
+      rm -f "$dest/$f"
     fi
   done
 }
 
-# Written beside the live file, then renamed: sites/ is a directory mount, so the edge sees
-# the rename, and a partial copy never matches *.caddy.
+# Written beside the live file, then renamed: sites/ and global.d/ are directory mounts, so
+# the edge sees the rename, and a partial copy never matches *.caddy.
 if [ -f "$live" ]; then
   cp "$live" "$prev.new" && mv -f "$prev.new" "$prev"
 fi
-if [ "$action" = install ]; then
+if [ "$op" = install ]; then
   cp "$src" "$live.new"
   chmod 644 "$live.new"
   mv -f "$live.new" "$live"
@@ -148,14 +161,14 @@ else
 fi
 
 if reload; then
-  echo "site $name $( [ "$action" = install ] && echo installed || echo removed ), edge reloaded"
+  echo "$what $( [ "$op" = install ] && echo installed || echo removed ), edge reloaded"
   exit 0
 fi
 
 tail -n 5 "$tmp/reload.log" >&2
 restore
 if reload; then
-  die "reload failed; site $name restored to its previous state and the edge reloaded"
+  die "reload failed; $what restored to its previous state and the edge reloaded"
 fi
 tail -n 5 "$tmp/reload.log" >&2
-die "reload failed; site $name restored, but the restored config did not reload either: check the edge by hand"
+die "reload failed; $what restored, but the restored config did not reload either: check the edge by hand"

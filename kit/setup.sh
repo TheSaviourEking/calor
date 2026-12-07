@@ -8,7 +8,8 @@
 # logs 10m x 5, 4G /swapfile when no swap is active, vm.swappiness=10, journald 200M,
 # key-only SSH (only when root has a key, checked with sshd -t, restored on failure).
 # Apps: user deploy (docker group), networks edge-<app> and edge-<app>-staging, /srv dirs,
-# the installed kit in /usr/local/lib/server-kit, sudoers, cron, and the edge in /srv/edge
+# the installed kit in /usr/local/lib/server-kit, sudoers, cron, the Cloudflare firewall unit
+# (installed, not enabled), and the edge in /srv/edge
 # (started only if no other container publishes :443).
 #
 # Test only, never on a server:
@@ -309,6 +310,14 @@ fi
 
 if install_if_differs "$dir/cron" "$R/etc/cron.d/server-kit" 644; then
   say "installed $R/etc/cron.d/server-kit"
+fi
+
+# The Cloudflare origin firewall's boot unit: installed, never enabled here. Only
+# `cloudflare.sh enable` enables it, on a server whose sites are all behind Cloudflare.
+unit="$R/etc/systemd/system/server-kit-firewall.service"
+if install_if_differs "$dir/server-kit-firewall.service" "$unit" 644; then
+  say "installed $unit (not enabled; cloudflare.sh enable does that)"
+  if system; then systemctl daemon-reload; fi
 fi
 
 # --- networks -------------------------------------------------------------------------------

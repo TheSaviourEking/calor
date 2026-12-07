@@ -1,0 +1,18 @@
+# Installed as /etc/systemd/system/server-kit-firewall.service by setup.sh, never enabled by it.
+# `cloudflare.sh enable` enables it; `cloudflare.sh disable` disables it. It re-applies the
+# Cloudflare origin rules after Docker starts or restarts: the rules and the ipset live only in
+# the kernel, so they are gone after a reboot, and Docker can rebuild its chains when it
+# restarts. Does nothing unless /etc/server-kit/cloudflare.enabled exists.
+[Unit]
+Description=server-kit: only Cloudflare reaches the edge's ports 80 and 443
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/server-kit/cloudflare.sh apply
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target docker.service
