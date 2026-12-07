@@ -96,7 +96,9 @@ edge-site.sh remove <name>
 
 `<name>` matches `^[a-z0-9-]+$`. The change is made in a temp copy of `sites/` and checked with
 `caddy validate` in a throwaway `caddy:2.10.2-alpine` (no network) that also sees the edge's
-`Caddyfile`, `global.d` and tls dir; a file that fails never reaches `sites/`. Then the file is
+`Caddyfile`, `global.d` and tls dir; a file that fails never reaches `sites/`. The tls dir is
+not checked from the host (`/etc/server-kit` is 700 root, invisible to `deploy`); it is mounted
+with `--mount type=bind`, which refuses a missing source, so a missing tls dir fails validation. Then the file is
 written (the old one kept as `<name>.caddy.previous`) and the edge reloaded with
 `docker exec <edge> caddy reload --config /etc/caddy/Caddyfile`. If the reload fails, the
 previous file is put back (or the new one removed), the edge reloaded again, exit 1. An
@@ -116,7 +118,7 @@ calor-stream
 ```
 
 **That file is written by hand at the first rollout; `setup.sh` does not write it.** Without
-it, `cleanup.sh` removes nothing, says so and exits 0.
+it, `cleanup.sh` removes no image tag, says so, still prunes old build cache, and exits 0.
 
 Of those images it keeps, per `/srv/*/releases/deployed` (one entry per line, oldest first,
 appended by each app's rollout), the last 3 distinct entries: a tag is kept when it equals an
@@ -133,6 +135,7 @@ Run on a laptop with Docker; each cleans up its containers, networks and volumes
 
 ```sh
 sh kit/test/edge.sh      # edge + edge-site.sh, edge on 127.0.0.1:8080/8443, project kittest-edge
+sh kit/test/edge-nonroot.sh  # edge-site.sh as deploy, server layout, inside docker:29-dind
 sh kit/test/setup.sh     # setup.sh in a throwaway ubuntu:26.04 with the Docker socket mounted
 sh kit/test/cleanup.sh   # cleanup.sh inside docker:29-dind (never touches local images)
 ```
@@ -190,15 +193,25 @@ My calls:
 13. `edge-site.sh`: an unchanged file is not reloaded; it refuses when the edge is not running;
     it takes a `flock` on `sites/.edge-site.lock` when `flock` exists; validation runs with
     `--network none`. Test-only overrides `TLS_DIR` and `EDGE_PROJECT` join `EDGE_DIR` and
-    `SITES_DIR`.
+    `SITES_DIR`. The tls dir is mounted with `--mount` (refuses a missing source) and not
+    checked from the host, so it works as `deploy`.
 14. `cleanup.sh`: a `deployed` entry also keeps tags ending in `-<entry>` (so staging's
     `staging-<sha12>` tags are covered whether its `deployed` holds `<sha12>` or the full tag);
     the last 3 are counted as distinct entries (a rollback re-appending an entry does not push
     out a third version); blank or malformed lines abort; all removals are decided before any
     is made. Test-only overrides `SRV_ROOT` and `IMAGES_FILE` replace Settle's
-    `SETTLE_STATE`/`STAGING_STATE`.
+    `SETTLE_STATE`/`STAGING_STATE`. Old build cache is pruned on every run, with or without
+    the images file.
 15. `setup.sh` reports mode and owner corrections, writes the edge `Caddyfile` in place (the
     edge mounts it as one file) and reloads or recreates a running edge when its files change.
+    It rejects the app name `edge` (it would collide with `/srv/edge`).
 16. Tests: the edge test maps 8080:8080 and 8443:8443 (the test sites listen on 8080 inside
     the container) through `test/edge.override.yml`; the cleanup test runs in `docker:dind`
-    so it never removes local images or build cache.
+    so it never removes local images or build cache; `test/edge-nonroot.sh` runs
+    `edge-site.sh` as `deploy` in `docker:dind` with the server's dir modes.
+17. `setup.sh` has a test-only switch, `SETUP_TEST_IN_CONTAINER=1`, for a throwaway
+    container: it skips swapon, sysctl apply, systemctl (journald, docker, ssh) and the edge
+    start, and counts swap as active once `/swapfile` is in fstab. Files are still written and
+    `sshd -t` still runs when sshd is installed. (`SETUP_ROOT` is in the Settle plan.)
+18. The repo's `.gitignore` has a bare `test` rule; `!/kit/test/` was added after it so the kit's
+    tests are tracked (Settle's repo needs the same if it ignores `test`).

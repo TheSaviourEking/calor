@@ -53,14 +53,16 @@ esac
 [ -d "$SITES_DIR" ] || die "no sites dir $SITES_DIR"
 [ -f "$EDGE_DIR/Caddyfile" ] || die "no $EDGE_DIR/Caddyfile"
 [ -d "$EDGE_DIR/global.d" ] || die "no $EDGE_DIR/global.d"
-[ -d "$TLS_DIR" ] || die "no tls dir $TLS_DIR"
+# TLS_DIR is not checked here: /etc/server-kit is 700 root, so deploy cannot see it. The
+# validate container mounts it with --mount, which refuses a missing source (a -v mount would
+# create it empty), so a missing tls dir fails validation and changes nothing.
 
 # One change at a time (two apps deploying at once). flock is absent on macOS (tests).
 if command -v flock >/dev/null 2>&1; then
   # Opened for reading, so root and deploy can share it whoever created it.
   [ -e "$SITES_DIR/.edge-site.lock" ] || : > "$SITES_DIR/.edge-site.lock"
   exec 9< "$SITES_DIR/.edge-site.lock"
-  flock -w 120 9 || die "another edge-site.sh holds the lock"
+  flock 9 || die "cannot lock $SITES_DIR/.edge-site.lock"   # waits; no -w in BusyBox flock
 fi
 
 live="$SITES_DIR/$name.caddy"
@@ -98,10 +100,10 @@ chmod 755 "$tmp/sites"
 chmod 644 "$tmp/sites"/* 2>/dev/null || true
 
 if ! docker run --rm --network none \
-    -v "$EDGE_DIR/Caddyfile:/etc/caddy/Caddyfile:ro" \
-    -v "$tmp/sites:/etc/caddy/sites:ro" \
-    -v "$EDGE_DIR/global.d:/etc/caddy/global.d:ro" \
-    -v "$TLS_DIR:/etc/caddy/tls:ro" \
+    --mount "type=bind,src=$EDGE_DIR/Caddyfile,dst=/etc/caddy/Caddyfile,readonly" \
+    --mount "type=bind,src=$tmp/sites,dst=/etc/caddy/sites,readonly" \
+    --mount "type=bind,src=$EDGE_DIR/global.d,dst=/etc/caddy/global.d,readonly" \
+    --mount "type=bind,src=$TLS_DIR,dst=/etc/caddy/tls,readonly" \
     "$CADDY_IMAGE" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile \
     > "$tmp/validate.log" 2>&1; then
   tail -n 5 "$tmp/validate.log" >&2

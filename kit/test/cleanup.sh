@@ -90,6 +90,7 @@ rm /etc/server-kit/images
 out=$(sh /kit/cleanup.sh 2>&1) && rc=0 || rc=$?
 check "exit 0" [ "$rc" -eq 0 ]
 check "says so" sh -c 'printf "%s" "$0" | grep -q "/etc/server-kit/images"' "$out"
+check "still prunes build cache older than 168h" sh -c 'printf "%s" "$0" | grep -q "build cache older than 168h pruned"' "$out"
 check "nothing removed" [ "$(tags calor-web)" = "$before" ]
 
 echo

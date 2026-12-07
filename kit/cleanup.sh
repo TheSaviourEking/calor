@@ -3,8 +3,8 @@
 # nobody needs and old build cache. Ported from Settle's deploy/cleanup.sh.
 #
 # Only images named in /etc/server-kit/images (one name per line, # comments allowed; for
-# example calor-web, calor-chat, calor-stream) are touched. Without that file nothing is
-# removed. Of those, kept:
+# example calor-web, calor-chat, calor-stream) are touched. Without that file no image tag
+# is removed (old build cache is still pruned). Of those, kept:
 #   - for each /srv/*/releases/deployed (one entry per line, oldest first), the last 3
 #     distinct entries: a tag is kept when it equals an entry or ends in -<entry>, so an entry
 #     <sha12> keeps both <sha12> and staging-<sha12>;
@@ -26,8 +26,13 @@ abort() {
   exit 1
 }
 
+prune() {
+  docker builder prune -f --filter until=168h >/dev/null || log "builder prune failed"
+}
+
 if [ ! -e "$IMAGES_FILE" ]; then
-  log "no $IMAGES_FILE: no image is named for cleanup, nothing removed"
+  prune
+  log "no $IMAGES_FILE: no image is named for cleanup, no image tag removed; build cache older than 168h pruned"
   exit 0
 fi
 [ -f "$IMAGES_FILE" ] && [ -r "$IMAGES_FILE" ] || abort "cannot read $IMAGES_FILE"
@@ -93,5 +98,5 @@ for ref in $remove; do
   fi
 done
 
-docker builder prune -f --filter until=168h >/dev/null || log "builder prune failed"
+prune
 log "done: removed $removed image tag(s), kept $kept, failed $failed; build cache older than 168h pruned"
