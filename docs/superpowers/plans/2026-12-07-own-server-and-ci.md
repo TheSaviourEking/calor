@@ -225,7 +225,9 @@
 
 Not code. Stop on any failure.
 
-- [ ] Founder: Ohio server IP; root SSH key installed. Claude runs `kit/setup.sh calor` from a `git archive` copy (removed after); checks swap, disk, `docker compose version`, edge running.
+- [x] Founder: Ohio server **<server-ip>** (x86_64, Ubuntu 26.04.1); founder's `~/.ssh/megabox` key installed for root (2026-12-07). Host key ED25519 `SHA256:FK4QrG7UF+UukaRfeSkO6QLDFnX1v2XN5mXF6jOPjPk`.
+- [x] Base setup done by hand 2026-12-07 with the founder's go-ahead: Docker from Docker's apt repo, `age dnsutils ipset`, 4 GB swap + `vm.swappiness=10`, journald 200 MB, Docker default logs 10 MB × 5 (`/etc/docker/daemon.json`), SSH key-only (`/etc/ssh/sshd_config.d/10-server-kit.conf`). `kit/setup.sh` must produce the same files, so it reports them unchanged.
+- [ ] Claude runs `kit/setup.sh calor` from a `git archive` copy (removed after); checks swap, disk, `docker compose version`, edge running.
 - [ ] Founder, Cloudflare dashboard: SSL/TLS mode **Full (strict)**; create an **Origin CA certificate** for `calo.one` and `*.calo.one` (15 years); save it to the server as `/etc/server-kit/tls/calo.one.pem` and `.key` (600) with a command Claude provides, never pasted in chat. Claude runs `kit/cloudflare.sh enable`.
 - [ ] Founder: B2 key → `/etc/server-kit/rclone.conf`; `age-keygen` on the Mac, public key → `backup.d/calor.env`; healthchecks.io check (5 min period, 10 min grace) → `watch.env`. All by command, never in chat.
 - [ ] Founder: write `/srv/calor/env` and `/srv/calor-staging/env` from `deploy/env.example` (fresh database password, new `REALTIME_TOKEN_SECRET`/`CRON_SECRET`/`JWT_SECRET`; Stripe test keys on staging). Old values from the PM2 server only if the founder chooses.
@@ -236,4 +238,4 @@ Not code. Stop on any failure.
 - [ ] Install `/etc/cron.d/calor-jobs`; run each job once by hand → logged OK.
 - [ ] `backup.sh calor` → files in B2 under `daily/calor/`; a second run the same day succeeds (**confirms Object Lock + `--immutable` work together**; if not, report and drop Object Lock with the founder's approval); `restore-check.sh calor <founder's key>` run by the founder → PASS.
 - [ ] `watch.conf` + `watch.env` → healthchecks.io check turns green.
-- [ ] Founder decides on the old PM2 server (retire or not). Then a follow-up commit removes `ecosystem.config.js`, `Caddyfile.prod` and `scripts/setup-crontab.sh`, and marks the old instructions in `DEPLOYMENT.md`/`LAUNCH_CHECKLIST.md` as replaced by `deploy/README.md`.
+- [ ] Old PM2 server: founder decided 2026-12-07 it can be shut down (the founder does it; nothing is needed from it). Any credential it held that is also used elsewhere gets rotated. After merge, the founder deletes the GitHub secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`. Then a follow-up commit removes `ecosystem.config.js`, `Caddyfile.prod` and `scripts/setup-crontab.sh`, and marks the old instructions in `DEPLOYMENT.md`/`LAUNCH_CHECKLIST.md` as replaced by `deploy/README.md`.
