@@ -1,8 +1,8 @@
 # Server kit
 
 The app-agnostic scripts that set up and look after any of the founder's servers: the shared
-edge (Caddy), base system setup, the site installer, weekly cleanup and an opt-in Cloudflare
-mode. Nothing here knows about one app; each app's own deploy files live in that app's repo
+edge (Caddy), base system setup, the site installer, weekly cleanup, an opt-in Cloudflare
+mode, and nightly encrypted off-server Postgres backups with a restore check. Nothing here knows about one app; each app's own deploy files live in that app's repo
 (Calor: `deploy/`). Calor uses the kit first; Settle copies it in January 2027, so the
 interfaces below stay as they are, and every difference from the Settle plan is listed under
 "Changes from the Settle plan".
@@ -14,6 +14,10 @@ interfaces below stay as they are, and every difference from the Settle plan is 
 | `edge/Caddyfile` | `/srv/edge/Caddyfile` | global options, then every site file |
 | `edge-site.sh` | run by an app's rollout | installs or removes one site file, safely |
 | `cleanup.sh` | weekly by cron | removes unneeded image tags and old build cache |
+| `backup.sh` | nightly by cron, by an app's rollout through sudo | encrypted Postgres backups off the server |
+| `restore-check.sh` | by hand | restores the newest backup into a throwaway postgres and compares row counts |
+| `backup-lib.sh` | (sourced by the two above) | shared parsing, rclone and row-count code |
+| `backup.example.env` | example for `/etc/server-kit/backup.d/<name>.env` | one database to back up |
 | `cloudflare.sh` | by hand, monthly by cron, at boot by the unit | opt-in Cloudflare mode: Cloudflare-only origin, real visitor addresses |
 | `server-kit-firewall.service` | `/etc/systemd/system/server-kit-firewall.service` | re-applies the Cloudflare rules after Docker starts (installed, not enabled) |
 | `cron` | `/etc/cron.d/server-kit` | the kit's timed jobs |
@@ -215,6 +219,154 @@ images file or any `deployed` file is unreadable or malformed (a line that is no
 blank lines included), it removes nothing and exits 1. Decisions are made before anything is
 removed. Logs go to stdout and `logger -t server-kit-cleanup`.
 
+## Backups (backup.sh, restore-check.sh)
+
+Nightly at 03:30 server time (cron, root) every database named in `/etc/server-kit/backup.d/`
+is dumped, encrypted to the founder's age public key and copied to a bucket, where nothing is
+ever overwritten or deleted by the server. The private key is never on the server, so a stolen
+server or bucket key reveals nothing. `restore-check.sh`, run by hand with the private key,
+proves the newest backup restores.
+
+### Files
+
+- `/etc/server-kit/backup.d/<name>.env` (root, 600), one per database; `<name>` matches
+  `^[a-z0-9-]+$`. See `backup.example.env`. Keys: `PG_CONTAINER` + `PG_DB` + `PG_USER` (a
+  Postgres container on this server), **or** `PG_URL`; `PG_SCHEMA` (optional, one schema);
+  `AGE_RECIPIENT` (`age1...`); `RCLONE_REMOTE` (`<remote>:<bucket>[/path]`, e.g.
+  `b2:<backup-bucket>`). The file is **data, not shell**: it is never sourced;
+  only `KEY=value` lines with those keys, blank lines and `#` comments are accepted, each value
+  must have its key's shape (container, database and user names, a plain lower-case schema
+  identifier, a 62-character `age1` key, a remote and bucket without `..`), a key may appear once,
+  and the file must be a regular file owned by root and writable by root only. Anything else
+  refuses the backup.
+- `/etc/server-kit/rclone.conf` (root, 600): the remote, for B2 for example
+  ```
+  [b2]
+  type = b2
+  account = <keyID>
+  key = <applicationKey>
+  ```
+  with an application key restricted to the bucket. Mounted read-only into
+  `rclone/rclone:1.71.1`; never printed (rclone's own messages are dropped for that reason; to see
+  them, run the same `docker run ... rclone/rclone:1.71.1 ...` by hand).
+- `/srv/backups/` (700): the work dir, one `<name>.<stamp>/` (700) per run, removed when the run
+  ends, whatever happens. Only the two encrypted files are ever written there.
+- `/var/lib/server-kit/backup-<name>.ok`: touched only after a complete, verified upload (the
+  watch checks its age). `/var/lib/server-kit/restore-check-<name>`: the date (UTC) of the last
+  restore check that passed.
+
+### backup.sh
+
+```sh
+/usr/local/lib/server-kit/backup.sh            # every backup.d/*.env (cron)
+sudo /usr/local/lib/server-kit/backup.sh calor # one (an app's rollout, as deploy, before migrations)
+```
+
+Runs as root. Takes no options and at most one argument, a name matching `^[a-z0-9-]+$` (not
+starting with `-`) with a `backup.d/<name>.env`; anything else is refused (exit 2). `deploy` may
+run it through sudo with any arguments, so nothing it reads can redirect it: `PATH` is fixed,
+`DOCKER_HOST`/`DOCKER_CONTEXT`/`DOCKER_CONFIG`/`DOCKER_TLS_VERIFY`/`DOCKER_CERT_PATH` are
+unset, every path is fixed in the script, and the test-only switches below are ignored under
+sudo. For each name:
+
+1. **One snapshot.** A `psql` session opens a `REPEATABLE READ, READ ONLY` transaction and
+   exports its snapshot; `pg_dump -Fc --snapshot=<id>` dumps that snapshot and the row counts are
+   taken afterwards in the same transaction, so the dump and the counts describe exactly the same
+   data even while the app writes.
+   - `PG_CONTAINER`: `docker exec <container> pg_dump|psql ... -U <PG_USER> -d <PG_DB>` over the
+     container's local socket, which the official image trusts: no password exists or is needed.
+     pg_dump's version is the server's.
+   - `PG_URL`: `postgres:17.6-alpine` on the host network. The URL is parsed in the script and
+     passed as `PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE PGSSLMODE` in the environment of
+     `docker run -e NAME` (names only on the command line), so `ps` never shows it. Accepted:
+     `postgres[ql]://user[:password]@host[:port]/db[?sslmode=...]`, reserved characters
+     percent-encoded. (The container's environment is visible to `docker inspect`, so to the
+     `docker` group, for the seconds the container runs.)
+   - `PG_SCHEMA`: `pg_dump -n <schema>` and counts for that schema only. Otherwise every schema
+     except `pg_catalog`, `information_schema` and `pg_*`.
+2. **Dump, checked, encrypted, never in plaintext on disk.**
+   `pg_dump | tee <fifo> | age -r <AGE_RECIPIENT> > <name>-<stamp>.dump.age`; the fifo feeds
+   `pg_restore -f /dev/null` (same image as pg_dump), which reads the archive to its end and fails
+   on an empty, truncated or corrupt archive. POSIX sh has no `pipefail`, so every stage writes its
+   own exit status; the backup fails if pg_dump, the check, tee or age failed, even when age
+   produced a file.
+3. **Counts:** one line per table, `schema.table<TAB>count`, exact `count(*)` (ordinary and
+   partitioned tables), ordered by schema and table (`COLLATE "C"`), piped into
+   `age -r` > `<name>-<stamp>.counts.age`.
+4. **Upload** with `rclone copy --immutable` to `<RCLONE_REMOTE>/daily/<name>/<UTC YYYY-MM-DD>/`,
+   and on the 1st (UTC) also to `<RCLONE_REMOTE>/monthly/<name>/<UTC YYYY-MM>/`. `<stamp>` is the
+   UTC time `YYYYmmddTHHMMSSZ`, so a second run the same day (a rollout's backup after the nightly
+   one) never collides. The dump goes first, the counts second, so a counts file means a complete
+   pair. Then `rclone lsf` must show both objects with the local sizes. The code only copies:
+   nothing on the remote is deleted or replaced. (rclone 1.71.1 ignores `--immutable` when the
+   source is a single file and replaces a different object of the same name; the upload therefore
+   names the work dir with `--include /<file>`, where `--immutable` holds. The test checks it.)
+5. The work dir is removed and `backup-<name>.ok` touched.
+
+Any failure: exit 1, logged, the `.ok` file not touched, the work dir removed. With no name,
+every `backup.d/*.env` runs (each in its own process); one failing does not stop the others, and
+the exit is 1 if any failed. Logs go to `logger -t server-kit-backup` and stderr: names, stamps,
+sizes, table counts, reasons; never a URL, password, rclone setting or key.
+
+### restore-check.sh
+
+```sh
+# as root, by hand, with the founder's identity file brought to the server for the check only
+/usr/local/lib/server-kit/restore-check.sh calor /root/age-identity.txt
+```
+
+Reads the identity file in place (`age -d -i <file>`), never copies it. Lists
+`<RCLONE_REMOTE>/daily/<name>/`, takes the newest **complete pair** (the highest stamp that has
+both `.dump.age` and `.counts.age`), downloads and decrypts it into a temp dir
+`/srv/backups/restore-<name>.XXXXXX` (700), starts `postgres:17.6-alpine` as
+`server-kit-restore-<name>-<pid>` (`--rm`, `--network none`, no published ports), restores with
+`pg_restore --no-owner --no-privileges --exit-on-error`, counts every table again with the same
+query and compares. It prints one line per table, `PASS <table> <count>` or `FAIL <table> ...`
+(a table missing on either side is FAIL), then `PASS overall` or `FAIL overall`. On PASS it
+writes today's UTC date to `/var/lib/server-kit/restore-check-<name>`. The container and the
+temp dir are removed on exit, whatever happens. Exit 0 PASS, 1 FAIL (including a backup that
+does not decrypt, a missing pair or a failed restore), 2 usage. Afterwards remove the identity
+file from the server.
+
+### The founder's age key
+
+On the Mac, once:
+
+```sh
+age-keygen -o ~/calor-backup-age-key.txt   # prints "Public key: age1..."
+```
+
+Keep that file off the server (password manager plus an offline copy: without it no backup can
+ever be read). Only the `age1...` public key goes to the server, as `AGE_RECIPIENT`.
+`age-keygen -y ~/calor-backup-age-key.txt` prints it again.
+
+### The bucket (B2)
+
+Private bucket, an application key restricted to it, **Object Lock** on by default (14 days,
+compliance mode), and lifecycle rules:
+
+| Prefix | Rule |
+|---|---|
+| `daily/` | hide 14 days after upload, delete 1 day after hiding |
+| `monthly/` | hide 365 days after upload, delete 1 day after hiding |
+
+(B2 lifecycle fields: `fileNamePrefix`, `daysFromUploadingToHiding`, `daysFromHidingToDeleting`.)
+
+Object Lock cannot be tested locally. On the first real run (Task 11) confirm it:
+1. `backup.sh calor` exits 0 and logs `backup calor ok`.
+2. In the B2 web UI (file details), each new file shows Object Lock retention mode `compliance`
+   with a "retain until" date 14 days ahead. B2 applies the bucket's default retention to every
+   upload, whichever API rclone uses; if a file shows no retention, stop: the default is not on.
+3. A hard delete of one of those files with the bucket key must fail with a retention error:
+   `rclone deletefile --b2-hard-delete b2:<bucket>/daily/calor/<date>/<file>` (run with the
+   server's rclone.conf, by hand). Then run `restore-check.sh` once.
+
+### Freshness
+
+The nightly cron line writes nothing anywhere but syslog and the `.ok` files; the watch (a later
+task) checks the age of `backup-<name>.ok`. `restore-check.sh` is run by hand,
+monthly is a sensible habit, and its date file shows when it last passed.
+
 ## Tests
 
 Run on a laptop with Docker; each cleans up its containers, networks and volumes on exit.
@@ -225,6 +377,7 @@ sh kit/test/edge-nonroot.sh  # edge-site.sh as deploy, server layout, inside doc
 sh kit/test/setup.sh     # setup.sh in a throwaway ubuntu:26.04 with the Docker socket mounted
 sh kit/test/cleanup.sh   # cleanup.sh inside docker:29-dind (never touches local images)
 sh kit/test/cloudflare.sh  # firewall in a privileged ubuntu:26.04, then the real edge in docker:29-dind
+sh kit/test/backup.sh    # backup.sh + restore-check.sh inside docker:29-dind, remote of type local
 ```
 
 Test-only switches (never set on a server):
@@ -236,6 +389,11 @@ Test-only switches (never set on a server):
 - `cleanup.sh`: `SRV_ROOT`, `IMAGES_FILE`.
 - `cloudflare.sh`: `EDGE_SITE` (the `edge-site.sh` to call; the firewall test uses a stub) and
   `EDGE_DIR` (passed on to `edge-site.sh`). `CF_IPS_URL` and `CF_IFACE` are real settings.
+- `backup.sh`, `restore-check.sh`: `SERVER_KIT_TEST_RCLONE_DIR` (a dir mounted at `/data`,
+  rclone's working dir, in every rclone container, so a remote of type `local` outlives the
+  container) and `SERVER_KIT_TEST_NOW` (the UTC stamp, to test the 1st of a month). Both are
+  ignored when the script was started through sudo (`SUDO_UID`, `SUDO_USER` or `SUDO_COMMAND`
+  set), so `deploy` can never use them; every production path is fixed in the script.
 
 ## Calor design calls (recorded here as the plan requires)
 
@@ -329,3 +487,29 @@ My calls:
 23. `disable` disables the unit rather than deleting its file (`setup.sh` would reinstall it),
     and keeps the downloaded list.
 24. Test-only override `EDGE_SITE`; the firewall test stubs `systemctl`.
+
+Interfaces (from the Calor plan, Task 6):
+25. `PG_CONTAINER` + `PG_DB` + `PG_USER` as an alternative to `PG_URL`, for a database in a
+    container on the server: `docker exec` over the container's trusted local socket, no password
+    (Settle's `PG_URL` mode is kept). `/srv/backups` is the work dir.
+
+My calls:
+26. The dump and the counts come from one exported snapshot (`pg_dump --snapshot`), so they agree
+    even while the app writes.
+27. The plaintext dump is never written: `pg_dump | tee <fifo> | age`, and `pg_restore -f
+    /dev/null` reads the stream from the fifo to its end, which fails on an empty, truncated or
+    corrupt archive; each stage's exit status is checked (no `pipefail` in POSIX sh).
+28. `backup.d` files are parsed as data (allowed keys, one shape per value, root-owned, not
+    group- or world-writable), never sourced: `backup.sh` runs as root, and `deploy` can start it.
+    `backup.sh` takes no options and refuses a name starting with `-`.
+29. `PG_URL` is parsed in the script and handed to the container as `PG*` environment variables,
+    never on a command line; `sslmode` is the only query parameter accepted. The postgres image
+    runs on the host network so the URL means what it means on the server.
+30. Upload order dump then counts; after upload `rclone lsf` must show both with the local sizes
+    before the `.ok` file is touched. Uploads use the work dir plus `--include /<file>` because
+    rclone 1.71.1 ignores `--immutable` for a single-file source.
+31. `restore-check.sh` takes the newest *complete* pair, restores with `--no-owner
+    --no-privileges --exit-on-error` into a container with `--network none`, and treats a table
+    missing on either side as FAIL.
+32. Shared code in `backup-lib.sh` (sourced from the installed kit's own dir).
+33. Test-only switches `SERVER_KIT_TEST_RCLONE_DIR` and `SERVER_KIT_TEST_NOW`, ignored under sudo.
