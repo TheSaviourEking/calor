@@ -1,4 +1,5 @@
 import { createServer } from 'http'
+import { healthHandler } from '../health'
 import { Server } from 'socket.io'
 import { PrismaClient } from '@prisma/client'
 import { randomBytes } from 'crypto'
@@ -27,7 +28,7 @@ function parseAllowedOrigins(raw?: string): string[] {
     .filter(Boolean)
 }
 
-const httpServer = createServer()
+const httpServer = createServer(healthHandler)
 const io = new Server(httpServer, {
   cors: {
     origin: parseAllowedOrigins(process.env.SOCKET_IO_ORIGINS),
