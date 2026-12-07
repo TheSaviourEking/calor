@@ -16,8 +16,11 @@
 #  6. `run --rm migrate`. Failure: exit 1, no app container changed. Its output goes to
 #     <env dir>/migrate.log (mode 600), never to this script's output.
 #  7. Live: web then web2, chat then chat2, stream then stream2, each recreated alone and
-#     waited for (healthy, 180 s); if the first copy of a pair fails, it stops there (the
-#     second still serves the previous release), exit 1. Staging: web, chat, stream at once.
+#     waited for (healthy, 180 s). If the first copy of a pair fails, it is put back on the
+#     recorded release (first deploy: stopped), the second is not touched, exit 1. Staging:
+#     web, chat, stream at once. Every failure from here on names the recovery: the database
+#     is on the new schema, so it is `rollback.sh <env> <sha of the recorded release>` (an
+#     explicit sha; the default target, the entry before the last, may predate the schema).
 #  8. kit/edge-site.sh install calor|calor-staging <release>/deploy/sites/<name>.caddy.
 #  9. Records release, release.previous, releases/deployed, current -> releases/<sha12>.
 # Every step is idempotent: after a failure, run the same command again.
@@ -97,11 +100,11 @@ dc "$release" "$tag" run --rm -T migrate >> "$log" 2>&1 \
   || fail "step 6: the migration failed (output: $log); no app container changed"
 
 # --- 7. app services ------------------------------------------------------------------------------
-roll_services "$release" "$tag"
+roll_services "$release" "$tag" after-migrate
 
 # --- 8. site file ---------------------------------------------------------------------------------
 sh "$release/kit/edge-site.sh" install "$site_name" "$release/deploy/sites/$site_name.caddy" \
-  || fail "step 8: installing the site file failed; the app runs $tag, not recorded (run this again)"
+  || fail "step 8: installing the site file failed; every copy runs $tag, not recorded; $(recovery "$tag")"
 
 # --- 9. record ------------------------------------------------------------------------------------
 record_release "$sha" "$tag"

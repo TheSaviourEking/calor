@@ -333,6 +333,20 @@ check "env refusals: no container started" [ -z "$(ids "$live_p")" ]
 run wrongdir sh "$(rel "$A")/rollout.sh" production "$P"
 check "rollout.sh of release A's files for another sha -> exit 2" [ "$rc" -eq 2 ]
 
+# ================================ a first deploy that fails =======================================
+echo "--- a first deploy whose first copy never becomes healthy"
+copy_release "$A" "$H"
+run firstfail rollout "$H"
+check "first deploy, web unhealthy -> exit 1" [ "$rc" -eq 1 ]
+show "$work/firstfail.out"
+check "first deploy failure: says web was stopped, first deploy" grep -q "web was stopped" "$work/firstfail.out"
+check "first deploy failure: the web container is stopped, not removed" \
+  sh -c 'id=$(docker ps -aq --filter "label=com.docker.compose.project=$0" --filter label=com.docker.compose.service=web) && [ -n "$id" ] && [ "$(docker inspect -f "{{.State.Status}}" "$id")" = exited ]' "$live_p"
+check "first deploy failure: web2 never created" \
+  [ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$live_p" --filter label=com.docker.compose.service=web2)" ]
+check "first deploy failure: nothing recorded" sh -c '[ ! -e "$0/release" ] && [ ! -e "$0/releases/deployed" ] && [ ! -e "$0/current" ]' "$srv/calor"
+rm -rf "$srv/calor/releases/$H"
+
 # ================================ first deploy: A ===============================================
 echo "--- first deploy: A"
 : > "$work/backup.log"
@@ -476,6 +490,8 @@ check "rollout B with the site step failing -> exit 1, after the copies were rep
   sh -c '[ "$0" -eq 1 ] && grep -q "step 8" "$1"' "$rc" "$work/midfail.out"
 [ "$rc" -eq 1 ] || show "$work/midfail.out"
 check "failed rollout: the copies already run B" all_on "$live_p" "$B" web web2 chat chat2 stream stream2
+check "failed rollout: names the explicit-sha rollback to the recorded release A" \
+  grep -qF "sh $srv/calor/current/deploy/rollback.sh production $A" "$work/midfail.out"
 check "failed rollout: nothing recorded (release still A)" [ "$(cat "$srv/calor/release")" = "$A" ]
 run rerun sh "$(rel "$B")/rollout.sh" production "$B"
 check "the same rollout again -> exit 0" [ "$rc" -eq 0 ]
@@ -494,16 +510,28 @@ chat_before=$(cid "$live_p" chat)
 loop_start
 run healthfail rollout "$H"
 res=$(loop_stop)
-check "rollout H (web unhealthy) -> exit 1, names web" sh -c '[ "$0" -eq 1 ] && grep -q "web" "$1"' "$rc" "$work/healthfail.out"
-[ "$rc" -eq 1 ] || show "$work/healthfail.out"
+check "rollout H (web unhealthy) -> exit 1, names web" sh -c '[ "$0" -eq 1 ] && grep -q "web did not become healthy" "$1"' "$rc" "$work/healthfail.out"
+show "$work/healthfail.out"
+check "health failure: web put back on the recorded release (container runs calor-web:B)" all_on "$live_p" "$B" web
+check "health failure: web is healthy again" \
+  sh -c '[ "$(docker inspect -f "{{.State.Health.Status}}" "$0")" = healthy ]' "$(cid "$live_p" web)"
+check "health failure: says the database is on the new schema and names the explicit-sha rollback" \
+  sh -c 'grep -q "already on the schema of $1" "$0" && grep -qF "sh $2/current/deploy/rollback.sh production $3" "$0"' \
+  "$work/healthfail.out" "$H" "$srv/calor" "$B"
 check "health failure: web2 not touched (same container)" [ "$(cid "$live_p" web2)" = "$web2_before" ]
 check "health failure: web2 still runs B" all_on "$live_p" "$B" web2
 check "health failure: chat not touched" [ "$(cid "$live_p" chat)" = "$chat_before" ]
 check "health failure: zero failed requests meanwhile" zero_failures "$res" 10
 check "health failure: release still B" [ "$(cat "$srv/calor/release")" = "$B" ]
-run fixH sh "$(rel "$B")/rollout.sh" production "$B"
-check "rollout B again repairs web -> exit 0, web on B" sh -c '[ "$0" -eq 0 ]' "$rc"
-check "web back on B" all_on "$live_p" "$B" web
+loop_start
+run followH sh "$srv/calor/current/deploy/rollback.sh" production "$B"
+res=$(loop_stop)
+check "following it: rollback.sh production B -> exit 0" [ "$rc" -eq 0 ]
+[ "$rc" -eq 0 ] || show "$work/followH.out"
+check "following it: zero failed requests" zero_failures "$res" 10
+check "following it: all six copies on B, release B, previous A, deployed not appended" \
+  sh -c '[ "$(cat "$0/release")" = "$2" ] && [ "$(cat "$0/release.previous")" = "$1" ] && [ "$(tail -n 1 "$0/releases/deployed")" = "$2" ] && [ "$(tail -n 2 "$0/releases/deployed" | head -n 1)" != "$2" ]' "$srv/calor" "$A" "$B"
+check "following it: all six app copies run B" all_on "$live_p" "$B" web web2 chat chat2 stream stream2
 
 # ================================ staging beside live ============================================
 echo "--- staging beside live"

@@ -203,30 +203,76 @@ record_release() {
   replace_link "releases/$1" "$env_dir/current"
 }
 
-# roll_services <release dir> <tag>: the app services onto <tag>, health-checked. Live: one
-# copy at a time (web, web2, chat, chat2, stream, stream2), so the other copy of each pair
-# keeps serving; the first copy failing stops everything there (the second is not touched).
-# Staging: all three at once. Exits 1 on a failure.
+# recorded_release: sets rec_tag and rec_sha to the release recorded in <env dir>/release
+# (empty on a first deploy, or when the file is unusable).
+recorded_release() {
+  rec_tag='' rec_sha=''
+  [ -f "$env_dir/release" ] || return 0
+  rec_tag=$(cat "$env_dir/release")
+  rec_sha=${rec_tag#"$tag_prefix"}
+  if ! valid_tag "$rec_tag" || ! valid_sha "$rec_sha" || [ "$(tag_for "$rec_sha")" != "$rec_tag" ] \
+      || [ ! -f "$env_dir/current/$compose_rel" ]; then
+    rec_tag='' rec_sha=''
+  fi
+}
+
+# recovery: one sentence for a failure after the migration: the database is on the new
+# schema, and the exact command that puts every copy back on the recorded release (explicit
+# sha: never "the entry before the last", which may predate the schema).
+recovery() {
+  recorded_release
+  if [ -n "$rec_sha" ]; then
+    echo "the database is already on the schema of $1. To put every copy back on the recorded release $rec_tag (compatible with that schema): sh $env_dir/current/deploy/rollback.sh $env_name $rec_sha; or fix the cause and run this rollout again"
+  else
+    echo "the database is already on the schema of $1. No release is recorded (first deploy): fix the cause and run this rollout again"
+  fi
+}
+
+# roll_services <release dir> <tag> [after-migrate]: the app services onto <tag>,
+# health-checked. Live: one copy at a time (web, web2, chat, chat2, stream, stream2), so the
+# other copy of each pair keeps serving. If the first copy of a pair fails, it is put back on
+# the recorded release (compose file from <env dir>/current, same health wait); on a first
+# deploy there is none, so it is stopped (not removed). The second copy is not touched, and
+# nothing after it either. Staging: all three at once. Exits 1 on a failure. With
+# after-migrate (rollout.sh), every failure message also gives the recovery command.
 roll_services() {
-  rs_release=$1 rs_tag=$2
+  rs_release=$1 rs_tag=$2 rs_hint=
+  [ "${3:-}" != after-migrate ] || rs_hint="; $(recovery "$rs_tag")"
   if [ "$env_name" = staging ]; then
     say "starting web, chat, stream on $rs_tag"
     dc "$rs_release" "$rs_tag" up -d --no-deps --no-build --wait --wait-timeout "$CALOR_WAIT_TIMEOUT" \
       web chat stream >/dev/null 2>&1 \
-      || fail "web, chat or stream did not become healthy on $rs_tag ($(health_of web chat stream))"
+      || fail "web, chat or stream did not become healthy on $rs_tag ($(health_of web chat stream))$rs_hint"
     return 0
   fi
   for rs_pair in "web web2" "chat chat2" "stream stream2"; do
     rs_first=${rs_pair% *} rs_second=${rs_pair#* }
     for rs_svc in "$rs_first" "$rs_second"; do
       say "replacing $rs_svc with $rs_tag"
-      if ! dc "$rs_release" "$rs_tag" up -d --no-deps --no-build --wait --wait-timeout "$CALOR_WAIT_TIMEOUT" \
+      if dc "$rs_release" "$rs_tag" up -d --no-deps --no-build --wait --wait-timeout "$CALOR_WAIT_TIMEOUT" \
           "$rs_svc" >/dev/null 2>&1; then
-        if [ "$rs_svc" = "$rs_first" ]; then
-          fail "$rs_svc did not become healthy on $rs_tag ($(health_of "$rs_svc")); stopped here: $rs_second still serves the previous release, nothing after it was changed"
-        fi
-        fail "$rs_svc did not become healthy on $rs_tag ($(health_of "$rs_svc")); $rs_first runs $rs_tag; nothing after it was changed"
+        continue
       fi
+      rs_state=$(health_of "$rs_svc")
+      if [ "$rs_svc" != "$rs_first" ]; then
+        fail "$rs_svc did not become healthy on $rs_tag ($rs_state); $rs_first runs $rs_tag; nothing after it was changed$rs_hint"
+      fi
+      recorded_release
+      if [ -z "$rec_tag" ]; then
+        if dc "$rs_release" "$rs_tag" stop "$rs_svc" >/dev/null 2>&1; then
+          fail "$rs_svc did not become healthy on $rs_tag ($rs_state); no release is recorded (first deploy), so $rs_svc was stopped (not removed); $rs_second and the rest were not touched$rs_hint"
+        fi
+        fail "!! $rs_svc did not become healthy on $rs_tag ($rs_state), and stopping it failed too: stop it by hand; $rs_second and the rest were not touched$rs_hint"
+      fi
+      if [ "$rec_tag" != "$rs_tag" ]; then
+        say "putting $rs_svc back on the recorded release $rec_tag"
+        if dc "$env_dir/current" "$rec_tag" up -d --no-deps --no-build --wait --wait-timeout "$CALOR_WAIT_TIMEOUT" \
+            "$rs_svc" >/dev/null 2>&1; then
+          fail "$rs_svc did not become healthy on $rs_tag ($rs_state); $rs_svc is back on $rec_tag, $rs_second still serves $rec_tag, nothing after it was changed$rs_hint"
+        fi
+        fail "!! $rs_svc did not become healthy on $rs_tag ($rs_state), and putting it back on $rec_tag FAILED too ($(health_of "$rs_svc")); $rs_second still serves $rec_tag, nothing after it was changed$rs_hint"
+      fi
+      fail "$rs_svc did not become healthy on $rs_tag, the recorded release ($rs_state); $rs_second was not touched$rs_hint"
     done
   done
 }
