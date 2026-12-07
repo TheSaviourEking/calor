@@ -1,0 +1,9 @@
+# Test only (kit/test/edge.sh): moves the edge to 127.0.0.1:8080/8443 and points the tls
+# mount at a temp dir, so a laptop can run it. Never used on a server.
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - ${KITTEST_TLS_DIR:?}:/etc/caddy/tls:ro

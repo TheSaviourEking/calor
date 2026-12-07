@@ -46,6 +46,8 @@ local-*
 .z-ai-config
 dev.log
 test
+# kit tests are code (the bare "test" rule above would hide them)
+!/kit/test/
 prompt
 
 server.log
