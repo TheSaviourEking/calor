@@ -87,6 +87,8 @@ for clause in \
   "github.event.workflow_run.head_repository.full_name == github.repository"; do
   check "staging: deploy gate holds $clause" sh -c 'case "$0" in *"$1"*) ;; *) exit 1 ;; esac' "$gate" "$clause"
 done
+check "staging: the gate starts with !cancelled(), not always() (a cancelled run does not deploy)" \
+  sh -c 'case "$0" in "!cancelled() && "*) ;; *) exit 1 ;; esac' "$gate"
 check "staging: the fork gate is one conjunction with event_name == 'workflow_run'" \
   sh -c 'case "$0" in *"(github.event_name == '"'"'workflow_run'"'"' && github.event.workflow_run.conclusion == '"'"'success'"'"' && github.event.workflow_run.event == '"'"'push'"'"' && github.event.workflow_run.head_branch == '"'"'staging'"'"' && github.event.workflow_run.head_repository.full_name == github.repository)"*) ;; *) exit 1 ;; esac' "$gate"
 check "staging: a run by hand deploys only from staging after CI passed" \

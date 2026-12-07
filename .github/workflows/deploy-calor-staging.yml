@@ -43,7 +43,7 @@ jobs:
     # request (even from a fork branch named staging) reports event pull_request, and a fork's
     # head_repository is the fork.
     if: >-
-      always() &&
+      !cancelled() &&
       ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/staging' &&
         needs.ci.result == 'success') ||
        (github.event_name == 'workflow_run' &&

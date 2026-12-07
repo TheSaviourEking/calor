@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
   ...(process.env.STANDALONE === "true" ? { output: "standalone" as const } : {}),
   serverExternalPackages: ["prisma", "@prisma/engines", "@prisma/client"],
   reactStrictMode: true,
+  // The web root is read-only on the server: do not try to write revalidated pages to disk.
+  experimental: { isrFlushToDisk: false },
   images: {
     // Static hosts are shared with ProductPhoto, which serves anything else unoptimized
     remotePatterns: [
