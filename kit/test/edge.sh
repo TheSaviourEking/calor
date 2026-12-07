@@ -92,6 +92,17 @@ check "install a: exit 0" site install a "$work/a.caddy"
 check "a answers" get a.localhost a
 check "unchanged install: exit 0" site install a "$work/a.caddy"
 
+# An earlier run died between the rename and the reload: the file is in place, the edge never
+# loaded it. A rerun finds it "unchanged" and must still reload.
+printf 'http://c.localhost:8080 {\n\trespond "c"\n}\n' > "$work/c.caddy"
+cp "$work/c.caddy" "$edge/sites/c.caddy"
+sleep 1
+check "interrupted install: the edge does not serve c yet" sh -c '[ "$(curl -s -m 2 -H "Host: c.localhost" http://127.0.0.1:8080/ 2>/dev/null)" != c ]'
+out=$(site install c "$work/c.caddy" 2>&1) || true
+check "rerun after the interruption: says unchanged" [ "$out" = "site c unchanged" ]
+check "rerun after the interruption: the edge now serves c" get c.localhost c
+site remove c >/dev/null 2>&1 || true
+
 # --- a broken site never reaches the edge ----------------------------------------------------
 printf 'http://b.localhost:8080 {\n\trespnd "b"\n}\n' > "$work/b.caddy"
 rc=0; site install b "$work/b.caddy" >/dev/null 2>&1 || rc=$?

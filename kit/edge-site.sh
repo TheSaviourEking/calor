@@ -89,7 +89,19 @@ fi
 live="$dest/$name.caddy"
 prev="$dest/$name.caddy.previous"
 
+reload() {
+  docker exec "$edge" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile > "$tmp/reload.log" 2>&1
+}
+
 if [ "$op" = install ] && [ -f "$live" ] && cmp -s "$src" "$live"; then
+  # An earlier run may have died between the rename and the reload: reload anyway (a reload
+  # of an identical config is a no-op for Caddy), so a rerun completes that install.
+  edge=$(docker ps -q --filter "label=com.docker.compose.project=$EDGE_PROJECT" \
+    --filter label=com.docker.compose.service=caddy --filter status=running)
+  [ -n "$edge" ] || die "the edge (project $EDGE_PROJECT) is not running; $what is in place but not reloaded"
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/edge-site.XXXXXX")
+  trap 'rm -rf "$tmp"' EXIT
+  reload || { tail -n 5 "$tmp/reload.log" >&2; die "$what is in place but the edge did not reload"; }
   echo "$what unchanged"
   exit 0
 fi
@@ -131,10 +143,6 @@ if ! docker run --rm --network none \
   tail -n 5 "$tmp/validate.log" >&2
   die "validation failed with $what $( [ "$op" = install ] && echo installed || echo removed ); nothing changed"
 fi
-
-reload() {
-  docker exec "$edge" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile > "$tmp/reload.log" 2>&1
-}
 
 # Put back what was there before this run: <name>.caddy and <name>.caddy.previous.
 restore() {
