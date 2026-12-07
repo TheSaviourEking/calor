@@ -3,7 +3,10 @@ import { config } from '@/lib/config'
 
 // Initialize Resend with API key
 const resendApiKey = config.resend.apiKey
-const resend = new Resend(resendApiKey)
+let resendClient: Resend | undefined
+function getResend(): Resend {
+  return (resendClient ??= new Resend(resendApiKey))
+}
 
 // Email enabled check
 const isEmailEnabled = !!resendApiKey && !resendApiKey.includes('placeholder')
@@ -70,7 +73,7 @@ async function sendEmail(
   }
 
   try {
-    const { data, error } = await resend!.emails.send({
+    const { data, error } = await getResend().emails.send({
       from,
       to,
       subject,

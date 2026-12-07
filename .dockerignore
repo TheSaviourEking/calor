@@ -11,3 +11,10 @@ pnpm-lock.yaml
 test
 *.log
 local-*
+.env*
+dist
+docs
+kit
+deploy
+.github
+mini-services/*/dist
