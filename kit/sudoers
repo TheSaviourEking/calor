@@ -1,1 +1,2 @@
 deploy ALL=(root) NOPASSWD: /usr/local/lib/server-kit/backup.sh *
+deploy ALL=(root) NOPASSWD: /usr/local/lib/server-kit/cleanup.sh

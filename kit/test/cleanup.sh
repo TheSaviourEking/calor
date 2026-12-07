@@ -74,6 +74,28 @@ printf '\n' > /srv/calor/releases/deployed
 sh /kit/cleanup.sh >/dev/null 2>&1 && rc=0 || rc=$?
 check "blank line: exit 1, nothing removed" sh -c '[ "$0" -eq 1 ] && [ "$1" = "$2" ]' "$rc" "$(tags calor-web)" "$before"
 
+echo "== an empty deployed file removes nothing (it must not mean keep nothing)"
+: > /srv/calor/releases/deployed
+out=$(sh /kit/cleanup.sh 2>&1) && rc=0 || rc=$?
+check "empty deployed: exit 1, says aborted, nothing removed" sh -c '[ "$0" -eq 1 ] && printf "%s" "$2" | grep -q "aborted, nothing removed" && [ "$1" = "$3" ]' "$rc" "$(tags calor-web)" "$out" "$before"
+
+echo "== the release record (release, release.previous) is always kept"
+mk calor-web:g
+printf 'b\nc\nd\n' > /srv/calor/releases/deployed
+printf 'f\n' > /srv/calor/release
+printf 'e\n' > /srv/calor/release.previous
+sh /kit/cleanup.sh >/dev/null 2>&1 && rc=0 || rc=$?
+check "exit 0" [ "$rc" -eq 0 ]
+check "e (previous) and f (current) kept outside the last 3, g removed" [ "$(tags calor-web)" = "a b c d e f " ]
+: > /srv/calor/release
+mk calor-web:g
+out=$(sh /kit/cleanup.sh 2>&1) && rc=0 || rc=$?
+check "empty release file: exit 1, nothing removed" sh -c '[ "$0" -eq 1 ] && [ "$(docker image ls calor-web --format "{{.Tag}}" | grep -c g)" -eq 1 ]' "$rc"
+rm -f /srv/calor/release /srv/calor/release.previous
+docker rmi calor-web:g >/dev/null
+printf 'a\nb\nc\nd\n' > /srv/calor/releases/deployed
+
+before=$(tags calor-web)
 echo "== an unreadable deployed (not a regular file) removes nothing"
 rm /srv/calor/releases/deployed; mkdir /srv/calor/releases/deployed
 sh /kit/cleanup.sh >/dev/null 2>&1 && rc=0 || rc=$?

@@ -177,9 +177,13 @@ write_env "$work/env.any" https://calo.one sk_test_placeholder
 printf '#!/bin/sh\necho "$*" >> %s/backup.log\n' "$work" > "$work/bin/backup-stub"
 # logger: a shim that writes to a file (macOS has no syslog to read back).
 printf '#!/bin/sh\necho "$*" >> %s/logger.log\n' "$work" > "$work/bin/logger"
-chmod 755 "$work/bin/backup-stub" "$work/bin/logger"
+# The post-deploy image cleanup: a stub that records which release was recorded when it ran
+# (the real kit/cleanup.sh is never run here: it works on the local daemon's images).
+printf '#!/bin/sh\necho "release=$(cat %s/calor/release 2>/dev/null) staging=$(cat %s/calor-staging/release 2>/dev/null)" >> %s/cleanup.log\n' "$srv" "$srv" "$work" > "$work/bin/cleanup-stub"
+chmod 755 "$work/bin/backup-stub" "$work/bin/logger" "$work/bin/cleanup-stub"
 PATH=$work/bin:$PATH
 export PATH SRV_ROOT="$srv" CALOR_PROJECT_PREFIX="$prefix" CALOR_BACKUP_CMD="$work/bin/backup-stub calor"
+export CALOR_CLEANUP_CMD="$work/bin/cleanup-stub"
 export EDGE_DIR="$work/edge" SITES_DIR="$work/edge/sites" TLS_DIR="$work/tls" EDGE_PROJECT="$edge_p"
 SHIP_PLATFORM=$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')
 export SHIP_LOCAL=1 SHIP_PLATFORM
@@ -394,6 +398,14 @@ check "backup times out (2 s) -> exit 1 within 20 s" sh -c '[ "$0" -eq 1 ] && [ 
 check "backup times out: no migrate container ran" eval '! migrate_ran_since "$t0" "$live_p"'
 check "backup times out: container IDs unchanged" [ "$(ids "$live_p")" = "$before" ]
 
+run migslow env CALOR_MIGRATE_TIMEOUT=1 sh "$(rel "$B")/rollout.sh" production "$B"
+check "migration over its timeout (1 s) -> exit 1, says it took longer" \
+  sh -c '[ "$0" -eq 1 ] && grep -q "took longer than 1s" "$1"' "$rc" "$work/migslow.out"
+check "migration timeout: no one-off migrate container left behind" \
+  sh -c '[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$0" --filter label=com.docker.compose.service=migrate)" ]' "$live_p"
+check "migration timeout: container IDs unchanged, release still A" \
+  sh -c '[ "$(cat "$0/release")" = "$1" ] && [ "$2" = "$3" ]' "$srv/calor" "$A" "$(ids "$live_p")" "$before"
+
 copy_release "$A" "$M"
 run migfail rollout "$M"
 check "migration fails -> exit 1" [ "$rc" -eq 1 ]
@@ -499,7 +511,11 @@ check "the same rollout again -> exit 0" [ "$rc" -eq 0 ]
 check "rerun: release B, previous A, all copies on B" \
   sh -c '[ "$(cat "$0/release")" = "$2" ] && [ "$(cat "$0/release.previous")" = "$1" ]' "$srv/calor" "$A" "$B"
 check "rerun: all six app copies run B" all_on "$live_p" "$B" web web2 chat chat2 stream stream2
-run rerun2 sh "$(rel "$B")/rollout.sh" production "$B"
+check "a successful rollout runs the image cleanup after recording (release already B)" \
+  grep -qx "release=$B staging=.*" "$work/cleanup.log"
+run rerun2 env CALOR_CLEANUP_CMD=false sh "$(rel "$B")/rollout.sh" production "$B"
+check "a failing cleanup only warns: the rollout exits 0" \
+  sh -c '[ "$0" -eq 0 ] && grep -q "warning: the image cleanup failed" "$1"' "$rc" "$work/rerun2.out"
 check "the same rollout once more -> exit 0, deployed not appended twice" \
   sh -c '[ "$0" -eq 0 ] && [ "$(tail -n 1 "$1")" = "$2" ] && [ "$(tail -n 2 "$1" | head -n 1)" != "$2" ]' "$rc" "$srv/calor/releases/deployed" "$B"
 

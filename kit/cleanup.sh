@@ -8,7 +8,11 @@
 #   - for each /srv/*/releases/deployed (one entry per line, oldest first), the last 3
 #     distinct entries: a tag is kept when it equals an entry or ends in -<entry>, so an entry
 #     <sha12> keeps both <sha12> and staging-<sha12>;
+#   - for each /srv/*/release and /srv/*/release.previous (the release record: current and
+#     previous), that tag;
 #   - any image a container uses, running or stopped, matched by reference and by image ID.
+# An empty deployed, release or release.previous file counts as malformed (an empty file would
+# otherwise mean "keep nothing", and the rollback images would go).
 # If any file it relies on is unreadable or malformed, it removes nothing and exits 1.
 #   SRV_ROOT (default /srv) and IMAGES_FILE (default /etc/server-kit/images) can be
 #   overridden, for tests.
@@ -45,6 +49,7 @@ keep=" "
 for f in "$SRV_ROOT"/*/releases/deployed; do
   [ -e "$f" ] || continue
   [ -f "$f" ] && [ -r "$f" ] || abort "cannot read $f"
+  [ -s "$f" ] || abort "$f is empty"
   if grep -qv '^[A-Za-z0-9_.-][A-Za-z0-9_.-]*$' "$f"; then
     abort "unexpected content in $f"
   fi
@@ -52,6 +57,16 @@ for f in "$SRV_ROOT"/*/releases/deployed; do
   last=$(awk '{ l[NR] = $0 } END { n = 0; for (i = NR; i >= 1 && n < 3; i--) if (!(l[i] in s)) { s[l[i]] = 1; print l[i]; n++ } }' "$f") \
     || abort "cannot read $f"
   for e in $last; do keep="$keep$e "; done
+  # The release record next to it: the current and the previous release are always kept.
+  for r in "$(dirname "$(dirname "$f")")/release" "$(dirname "$(dirname "$f")")/release.previous"; do
+    [ -e "$r" ] || continue
+    [ -f "$r" ] && [ -r "$r" ] || abort "cannot read $r"
+    [ -s "$r" ] || abort "$r is empty"
+    if [ "$(grep -c . "$r")" -ne 1 ] || grep -qv '^[A-Za-z0-9_.-][A-Za-z0-9_.-]*$' "$r"; then
+      abort "unexpected content in $r"
+    fi
+    keep="$keep$(cat "$r") "
+  done
 done
 
 # Images used by any container, running or stopped: references and IDs.

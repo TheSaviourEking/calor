@@ -23,6 +23,9 @@
 #     explicit sha; the default target, the entry before the last, may predate the schema).
 #  8. kit/edge-site.sh install calor|calor-staging <release>/deploy/sites/<name>.caddy.
 #  9. Records release, release.previous, releases/deployed, current -> releases/<sha12>.
+# 10. Still under the lock: kit/cleanup.sh (sudo -n, root) removes image tags no one needs. It
+#     keeps every image named in release and release.previous and the last 3 in deployed. A
+#     cleanup failure is a warning: the deploy already succeeded.
 # Every step is idempotent: after a failure, run the same command again.
 # Migrations must stay backward-compatible with the previous release (add now, remove a
 # release later): a rollback (rollback.sh) never migrates back.
@@ -45,6 +48,11 @@ tag=$(tag_for "$sha")
 CALOR_BACKUP_CMD=${CALOR_BACKUP_CMD:-sudo -n /usr/local/lib/server-kit/backup.sh calor}
 CALOR_BACKUP_TIMEOUT=${CALOR_BACKUP_TIMEOUT:-1800}
 case "$CALOR_BACKUP_TIMEOUT" in ''|*[!0-9]*) refuse "CALOR_BACKUP_TIMEOUT must be whole seconds" ;; esac
+CALOR_MIGRATE_TIMEOUT=${CALOR_MIGRATE_TIMEOUT:-900}
+case "$CALOR_MIGRATE_TIMEOUT" in ''|*[!0-9]*) refuse "CALOR_MIGRATE_TIMEOUT must be whole seconds" ;; esac
+CALOR_CLEANUP_CMD=${CALOR_CLEANUP_CMD:-sudo -n /usr/local/lib/server-kit/cleanup.sh}
+CALOR_CLEANUP_TIMEOUT=${CALOR_CLEANUP_TIMEOUT:-300}
+case "$CALOR_CLEANUP_TIMEOUT" in ''|*[!0-9]*) refuse "CALOR_CLEANUP_TIMEOUT must be whole seconds" ;; esac
 
 # --- 1. refusals ------------------------------------------------------------------------------
 [ -d "$env_dir" ] || refuse "no $env_dir (kit/setup.sh calor creates it)"
@@ -96,8 +104,20 @@ fi
 say "migrating"
 log=$env_dir/migrate.log
 ( umask 077; : > "$log" )
-dc "$release" "$tag" run --rm -T migrate >> "$log" 2>&1 \
-  || fail "step 6: the migration failed (output: $log); no app container changed"
+# with_timeout runs a program, not the dc function, so the compose command is spelled out. A
+# timeout kills the client, not the one-off container: that is removed below, so it cannot
+# hold Prisma's advisory lock against the next deploy.
+mig_rc=0
+with_timeout "$CALOR_MIGRATE_TIMEOUT" env CALOR_TAG="$tag" CALOR_ENV_FILE="$env_file" \
+  docker compose -p "$project" -f "$release/$compose_rel" --env-file "$env_file" \
+  run --rm -T migrate >> "$log" 2>&1 || mig_rc=$?
+if [ "$mig_rc" -ne 0 ]; then
+  left=$(docker ps -aq --filter "label=com.docker.compose.project=$project" \
+    --filter label=com.docker.compose.service=migrate 2>/dev/null) || left=
+  # shellcheck disable=SC2086 # container ids, split on purpose
+  [ -z "$left" ] || docker rm -f $left >/dev/null 2>&1 || true
+  fail "step 6: the migration failed or took longer than ${CALOR_MIGRATE_TIMEOUT}s (output: $log); no app container changed"
+fi
 
 # --- 7. app services ------------------------------------------------------------------------------
 roll_services "$release" "$tag" after-migrate
@@ -109,3 +129,16 @@ sh "$release/kit/edge-site.sh" install "$site_name" "$release/deploy/sites/$site
 # --- 9. record ------------------------------------------------------------------------------------
 record_release "$sha" "$tag"
 say "$env_name: $tag is live"
+
+# --- 10. cleanup ----------------------------------------------------------------------------------
+# A failure here never fails the deploy: it is live and recorded.
+cleanup() {
+  set -f
+  # shellcheck disable=SC2086 # a command line, split on purpose
+  set -- $CALOR_CLEANUP_CMD
+  set +f
+  with_timeout "$CALOR_CLEANUP_TIMEOUT" "$@"
+}
+say "cleaning up old images"
+cleanup >/dev/null 2>&1 \
+  || echo "$prog: warning: the image cleanup failed or timed out; the deploy is live and recorded. Old images stay until the next cleanup (weekly cron, or sudo /usr/local/lib/server-kit/cleanup.sh)" >&2
