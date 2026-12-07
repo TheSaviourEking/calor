@@ -81,6 +81,22 @@ check "docker did not create the missing tls dir" [ ! -e /etc/server-kit/no-such
 check "no b.caddy, no c.caddy" sh -c '[ ! -e /srv/edge/sites/b.caddy ] && [ ! -e /srv/edge/sites/c.caddy ]'
 check "a still answers" get a.localhost a
 
+# A held lock: edge-site.sh gives up after EDGE_SITE_LOCK_WAIT seconds, changing nothing.
+as_deploy 'flock /srv/edge/sites/.edge-site.lock sleep 30' &
+holder=$!
+sleep 1
+start=$(date +%s)
+rc=0; as_deploy 'EDGE_SITE_LOCK_WAIT=2 sh /kit/edge-site.sh install b /tmp/b.caddy' > /tmp/lock.out 2>&1 || rc=$?
+took=$(( $(date +%s) - start ))
+kill "$holder" 2>/dev/null || true; pkill -f 'sleep 30' 2>/dev/null || true; wait "$holder" 2>/dev/null || true
+check "held lock: exit 1" [ "$rc" -eq 1 ]
+check "held lock: says another edge-site.sh holds the lock" grep -q 'another edge-site.sh holds the lock' /tmp/lock.out
+check "held lock: gave up after about 2 s (took ${took}s)" sh -c '[ "$0" -ge 2 ] && [ "$0" -le 6 ]' "$took"
+check "held lock: no b.caddy" [ ! -e /srv/edge/sites/b.caddy ]
+rc=0; as_deploy 'EDGE_SITE_LOCK_WAIT=2 sh /kit/edge-site.sh install b /tmp/b.caddy' >/dev/null 2>&1 || rc=$?
+check "lock released: install b succeeds" [ "$rc" -eq 0 ]
+check "b answers" get b.localhost b
+
 check "deploy removes a: exit 0" as_deploy 'sh /kit/edge-site.sh remove a'
 check "a.caddy gone" [ ! -e /srv/edge/sites/a.caddy ]
 

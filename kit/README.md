@@ -145,7 +145,7 @@ Test-only switches (never set on a server):
   swapon, sysctl apply, systemctl (journald, docker, ssh) and the edge start, and counts swap
   as active once `/swapfile` is in fstab. Files are still written; `sshd -t` still runs when
   sshd is installed and `SETUP_ROOT` is empty.
-- `edge-site.sh`: `EDGE_DIR`, `SITES_DIR`, `TLS_DIR`, `EDGE_PROJECT`.
+- `edge-site.sh`: `EDGE_DIR`, `SITES_DIR`, `TLS_DIR`, `EDGE_PROJECT`, `EDGE_SITE_LOCK_WAIT`.
 - `cleanup.sh`: `SRV_ROOT`, `IMAGES_FILE`.
 
 ## Calor design calls (recorded here as the plan requires)
@@ -191,7 +191,9 @@ My calls:
 12. `networks.yml` lists every network labelled `server-kit.edge=1` plus this run's, instead
     of only this run's apps, so a run for one app never drops another's network.
 13. `edge-site.sh`: an unchanged file is not reloaded; it refuses when the edge is not running;
-    it takes a `flock` on `sites/.edge-site.lock` when `flock` exists; validation runs with
+    it takes a `flock` on `sites/.edge-site.lock` when `flock` exists, retrying `flock -n`
+    once a second and giving up after `EDGE_SITE_LOCK_WAIT` seconds (default 120) with
+    "another edge-site.sh holds the lock"; validation runs with
     `--network none`. Test-only overrides `TLS_DIR` and `EDGE_PROJECT` join `EDGE_DIR` and
     `SITES_DIR`. The tls dir is mounted with `--mount` (refuses a missing source) and not
     checked from the host, so it works as `deploy`.

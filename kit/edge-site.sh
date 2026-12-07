@@ -13,7 +13,8 @@
 # Run as root or as a member of the docker group (deploy).
 #
 # Overridable, for tests: EDGE_DIR (/srv/edge), SITES_DIR ($EDGE_DIR/sites),
-# TLS_DIR (/etc/server-kit/tls), EDGE_PROJECT (edge).
+# TLS_DIR (/etc/server-kit/tls), EDGE_PROJECT (edge), EDGE_SITE_LOCK_WAIT (120 seconds to
+# wait for another edge-site.sh before giving up).
 # Exit: 0 done or unchanged, 1 refused or failed (nothing changed), 2 usage.
 set -eu
 
@@ -21,6 +22,8 @@ EDGE_DIR=${EDGE_DIR:-/srv/edge}
 SITES_DIR=${SITES_DIR:-$EDGE_DIR/sites}
 TLS_DIR=${TLS_DIR:-/etc/server-kit/tls}
 EDGE_PROJECT=${EDGE_PROJECT:-edge}
+EDGE_SITE_LOCK_WAIT=${EDGE_SITE_LOCK_WAIT:-120}
+case "$EDGE_SITE_LOCK_WAIT" in ''|*[!0-9]*) echo "edge-site: EDGE_SITE_LOCK_WAIT must be whole seconds" >&2; exit 2 ;; esac
 CADDY_IMAGE=caddy:2.10.2-alpine
 
 usage() {
@@ -62,7 +65,13 @@ if command -v flock >/dev/null 2>&1; then
   # Opened for reading, so root and deploy can share it whoever created it.
   [ -e "$SITES_DIR/.edge-site.lock" ] || : > "$SITES_DIR/.edge-site.lock"
   exec 9< "$SITES_DIR/.edge-site.lock"
-  flock 9 || die "cannot lock $SITES_DIR/.edge-site.lock"   # waits; no -w in BusyBox flock
+  # flock -n in a loop: bounded wait with both util-linux and BusyBox flock (no -w there).
+  n=0
+  until flock -n 9; do
+    [ "$n" -lt "$EDGE_SITE_LOCK_WAIT" ] || die "another edge-site.sh holds the lock (waited ${EDGE_SITE_LOCK_WAIT}s); nothing changed"
+    sleep 1
+    n=$((n + 1))
+  done
 fi
 
 live="$SITES_DIR/$name.caddy"
