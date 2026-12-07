@@ -12,4 +12,7 @@ regexes = [
   '''sk_test_placeholder''',
   # Example cron header in the old DEPLOYMENT.md: template text, not a secret
   '''your-cron-secret-key''',
+  # Throwaway values written by the deploy test scripts (deploy/test/*.sh); they only
+  # ever exist in disposable calortest-* Docker projects
+  '''calortest[-a-z]*[0-9a-f]+''',
 ]
