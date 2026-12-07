@@ -16,6 +16,8 @@ interfaces below stay as they are, and every difference from the Settle plan is 
 | `cleanup.sh` | weekly by cron | removes unneeded image tags and old build cache |
 | `backup.sh` | nightly by cron, by an app's rollout through sudo | encrypted Postgres backups off the server |
 | `restore-check.sh` | by hand | restores the newest backup into a throwaway postgres and compares row counts |
+| `watch.sh` | every 5 minutes by cron | checks the server and pings healthchecks.io (see Watch) |
+| `watch.example.conf` | example for `/etc/server-kit/watch.conf` | the checks to run |
 | `backup-lib.sh` | (sourced by the two above) | shared parsing, rclone and row-count code |
 | `backup.example.env` | example for `/etc/server-kit/backup.d/<name>.env` | one database to back up |
 | `cloudflare.sh` | by hand, monthly by cron, at boot by the unit | opt-in Cloudflare mode: Cloudflare-only origin, real visitor addresses |
@@ -376,9 +378,41 @@ Object Lock cannot be tested locally. On the first real run (Task 11) confirm it
 
 ### Freshness
 
-The nightly cron line writes nothing anywhere but syslog and the `.ok` files; the watch (a later
-task) checks the age of `backup-<name>.ok`. `restore-check.sh` is run by hand,
+The nightly cron line writes nothing anywhere but syslog and the `.ok` files; the watch (below)
+checks the age of `backup-<name>.ok`. `restore-check.sh` is run by hand,
 monthly is a sensible habit, and its date file shows when it last passed.
+
+## Watch (watch.sh)
+
+Every 5 minutes (cron, root) `watch.sh` runs its checks and pings healthchecks.io: `HC_PING_URL`
+when all pass, `HC_PING_URL/fail` when any fails. The `/fail` body is the failed check names, one
+per line, plain text, nothing else. If the pings stop (dead server, dead cron, broken
+`watch.env`), healthchecks.io raises the alarm itself. Exit: 0 all passed and pinged, 1 a check
+or a ping failed, 2 `watch.env` unusable (nothing pinged).
+
+Files (both root, 600, **data, never sourced**; see `watch.example.conf`):
+- `/etc/server-kit/watch.conf`: `url <name> <https url> [status]` and `backup <name> <max hours>`;
+  blank lines and `#` comments allowed; `<name>` matches `^[a-z0-9-]+$`.
+- `/etc/server-kit/watch.env`: only `HC_PING_URL=https://...`, once. Any other line, a repeated
+  key, a value that is not `https://` or holds a character outside `A-Za-z0-9/._~:@%+=?&-`
+  refuses the run (exit 2, logged, nothing pinged).
+
+Checks:
+- `url`: `curl -fsS -o /dev/null -m 10 -w '%{http_code}'`, compared with the expected status
+  (default 200). Redirects are not followed, so a redirect fails unless it is the expected status.
+- `backup`: `/var/lib/server-kit/backup-<name>.ok` exists and is younger than the hours given.
+- `disk`: `/` under 85% used.
+- `edge`: a running container of compose project `edge`, service `caddy` (`kit/edge/compose.yml`).
+- `cloudflare-firewall` and `cloudflare-ranges`, only when `/etc/server-kit/cloudflare.enabled`
+  exists: the first fails if `systemctl is-failed --quiet server-kit-firewall` says failed or the
+  unit is not active; the second if `/etc/server-kit/cloudflare-ips-v4.txt` is missing or older
+  than 45 days.
+- `watch-conf`: a broken or missing `watch.conf` (a bad line, an `http://` URL) fails this check
+  instead of passing silently.
+
+`HC_PING_URL` is a secret: whoever holds it can fake health. It is never printed or logged
+(log lines hold check names only) and goes to curl on stdin (`-K -`), so it is not in `ps`. A
+failed ping is logged (`logger -t server-kit-watch`) and the script exits 1.
 
 ## Tests
 
@@ -391,6 +425,7 @@ sh kit/test/setup.sh     # setup.sh in a throwaway ubuntu:26.04 with the Docker 
 sh kit/test/cleanup.sh   # cleanup.sh inside docker:29-dind (never touches local images)
 sh kit/test/cloudflare.sh  # firewall in a privileged ubuntu:26.04, then the real edge in docker:29-dind
 sh kit/test/backup.sh    # backup.sh + restore-check.sh inside docker:29-dind, remote of type local
+sh kit/test/watch.sh     # watch.sh against a local HTTPS listener; needs python3 and openssl, no Docker
 ```
 
 Test-only switches (never set on a server):
@@ -402,6 +437,9 @@ Test-only switches (never set on a server):
 - `cleanup.sh`: `SRV_ROOT`, `IMAGES_FILE`.
 - `cloudflare.sh`: `EDGE_SITE` (the `edge-site.sh` to call; the firewall test uses a stub) and
   `EDGE_DIR` (passed on to `edge-site.sh`). `CF_IPS_URL` and `CF_IFACE` are real settings.
+- `watch.sh`: `SERVER_KIT_TEST_WATCH=1` enables `SERVER_KIT_TEST_CONF_DIR`,
+  `SERVER_KIT_TEST_STATE_DIR`, `SERVER_KIT_TEST_DISK_PATH`, `SERVER_KIT_TEST_DISK_MAX` and
+  `SERVER_KIT_TEST_PATH` (put in front of `PATH`, to stub `curl`, `docker`, `systemctl`).
 - `backup.sh`, `restore-check.sh`: `SERVER_KIT_TEST_RCLONE_DIR` (a dir mounted at `/data`,
   rclone's working dir, in every rclone container, so a remote of type `local` outlives the
   container), `SERVER_KIT_TEST_NOW` (the UTC stamp, to test the 1st of a month) and
@@ -531,3 +569,12 @@ My calls:
 32. Shared code in `backup-lib.sh` (sourced from the installed kit's own dir).
 33. Test-only switches `SERVER_KIT_TEST_RCLONE_DIR`, `SERVER_KIT_TEST_NOW` and
     `SERVER_KIT_TEST_RUN_DIR`, ignored under sudo.
+34. `watch.sh` (Calor plan Task 10; Settle plan Task 9) adds two checks when
+    `/etc/server-kit/cloudflare.enabled` exists: `cloudflare-firewall` (the unit
+    `server-kit-firewall` is failed or not active) and `cloudflare-ranges`
+    (`cloudflare-ips-v4.txt` missing or older than 45 days). A broken `watch.conf` fails a check
+    named `watch-conf`; a repeated check name is listed once. `watch.env` is parsed as data and
+    refused (exit 2) on anything but one `HC_PING_URL=https://...`. The ping URL goes to curl on
+    stdin. Test-only switches `SERVER_KIT_TEST_WATCH=1` with `SERVER_KIT_TEST_CONF_DIR`,
+    `SERVER_KIT_TEST_STATE_DIR`, `SERVER_KIT_TEST_DISK_PATH`, `SERVER_KIT_TEST_DISK_MAX` and
+    `SERVER_KIT_TEST_PATH`, ignored without the switch and under sudo.
