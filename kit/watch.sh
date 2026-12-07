@@ -112,6 +112,7 @@ conf=$CONF_DIR/watch.conf
 if [ ! -f "$conf" ]; then
   fail_check watch-conf
 else
+  n_checks=0
   while IFS= read -r line || [ -n "$line" ]; do
     set -f
     # shellcheck disable=SC2086 # split on purpose; globbing is off
@@ -121,6 +122,7 @@ else
     case $1 in '#'*) continue ;; esac
     case $1 in
       url)
+        n_checks=$((n_checks + 1))
         if [ $# -lt 3 ] || [ $# -gt 4 ] || ! valid_name "$2"; then fail_check watch-conf; continue; fi
         case $3 in
           https://*[!A-Za-z0-9/._~:@%+=?\&#-]* | https://) fail_check watch-conf; continue ;;
@@ -133,6 +135,7 @@ else
         [ "$code" = "$want" ] || fail_check "$2"
         ;;
       backup)
+        n_checks=$((n_checks + 1))
         if [ $# -ne 3 ] || ! valid_name "$2" || ! is_number "$3" || [ "$3" -eq 0 ]; then
           fail_check watch-conf; continue
         fi
@@ -141,6 +144,8 @@ else
       *) fail_check watch-conf ;;
     esac
   done < "$conf"
+  # A truncated or empty file would pass with nothing but disk and edge watched.
+  [ "$n_checks" -gt 0 ] || fail_check watch-conf
 fi
 
 # Disk: "/" under 85% used.

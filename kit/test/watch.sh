@@ -213,6 +213,14 @@ check "watch-conf failed" body_is "watch-conf"
 reset
 run
 check "missing watch.conf fails" body_is "watch-conf"
+reset
+conf
+run
+check "an empty watch.conf (no url, no backup) fails" body_is "watch-conf"
+reset
+conf "# only a comment"
+run
+check "a watch.conf of only comments fails" body_is "watch-conf"
 
 echo "== watch.env is data: extra key, injection, wrong shape"
 # shellcheck disable=SC2016 # the dollar signs are the point: they must never run
