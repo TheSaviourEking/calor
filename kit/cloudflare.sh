@@ -175,6 +175,8 @@ cmd_refresh() {
     || die "refresh: the edge did not take the new trusted-proxy snippet; kept the current list and rules"
 
   if [ -f "$LIST" ] && cmp -s "$tmp/list" "$LIST"; then
+    # Touched, so watch.sh's 45-day age check measures the last good refresh, not the last change.
+    touch "$LIST" || die "refresh: could not update the time of $LIST"
     log "refresh: Cloudflare's list unchanged ($(wc -l < "$LIST" | tr -d ' ') ranges)"
   else
     cp "$tmp/list" "$LIST.new"

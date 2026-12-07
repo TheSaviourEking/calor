@@ -176,6 +176,10 @@ check "refresh again (same list): exit 0" cf refresh
 check "refresh again: rule count unchanged (9)" [ "$(tagged)" -eq 9 ]
 snap /tmp/s2
 check "refresh again: everything identical" cmp -s /tmp/s1 /tmp/s2
+touch -d '60 days ago' /etc/server-kit/cloudflare-ips-v4.txt
+check "list aged 60 days: older than 45 days" [ -n "$(find /etc/server-kit/cloudflare-ips-v4.txt -mmin +$((45 * 24 * 60)))" ]
+check "refresh with an unchanged list: exit 0" cf refresh
+check "refresh with an unchanged list: the file is touched (watch's 45-day check clears)" [ -z "$(find /etc/server-kit/cloudflare-ips-v4.txt -mmin +60)" ]
 
 echo "== the set is swapped in, never empty: cf keeps reaching 443 during 20 changes"
 (
