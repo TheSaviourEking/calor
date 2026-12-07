@@ -1,0 +1,152 @@
+# Calor, staging: project calor-staging, beside live on the same server and behind the same edge.
+# Same shape as deploy/compose.yml (read its header), one copy of each service, smaller limits:
+#   CALOR_TAG=staging-<sha12> docker compose -p calor-staging -f deploy/staging/compose.yml \
+#     --env-file /srv/calor-staging/env up -d
+#
+# Memory (mem_limit): web 768m + chat 192m + stream 192m + redis 64m + postgres 256m = 1472m.
+# oom_score_adj +500 on every service: under memory pressure staging dies before live.
+# Networks: internal default (postgres, redis); app services also on edge-calor-staging only.
+# Container names stay compose's defaults (calor-staging-postgres-1 is named in the backup env).
+name: calor-staging
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+x-app: &app
+  pull_policy: never
+  env_file: ${CALOR_ENV_FILE:-/srv/calor-staging/env}
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m
+  security_opt:
+    - no-new-privileges:true
+  restart: unless-stopped
+  oom_score_adj: 500
+  logging: *logging
+
+services:
+  postgres:
+    image: postgres:17.6-alpine
+    # 256m in all: smaller shared buffers than the default 128MB.
+    command: ["postgres", "-c", "shared_buffers=64MB"]
+    environment:
+      POSTGRES_DB: calor
+      POSTGRES_USER: calor
+      # Used only when pgdata is empty (first start). DATABASE_URL in the env file carries the
+      # same password (deploy/env.example).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set (pass --env-file)}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "calor", "-d", "calor"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    mem_limit: 256m
+    stop_grace_period: 60s
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    oom_score_adj: 500
+    logging: *logging
+
+  redis:
+    image: redis:8.2.12-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "48mb", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    read_only: true
+    tmpfs:
+      - /data:size=8m
+    mem_limit: 64m
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    oom_score_adj: 500
+    logging: *logging
+
+  # One-shot: CALOR_TAG=staging-<sha12> docker compose ... run --rm migrate
+  migrate:
+    <<: *app
+    image: calor-web:${CALOR_TAG:?CALOR_TAG is not set}
+    profiles: ["migrate"]
+    command: ["bunx", "prisma", "migrate", "deploy"]
+    restart: "no"
+    mem_limit: 512m
+    environment:
+      CHECKPOINT_DISABLE: "1"
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - default
+
+  web:
+    <<: *app
+    image: calor-web:${CALOR_TAG:?CALOR_TAG is not set}
+    mem_limit: 768m
+    tmpfs:
+      - /tmp:size=64m
+      - /app/.next/cache:size=128m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      default: {}
+      edge:
+        aliases: [calor-staging-web]
+
+  chat:
+    <<: *app
+    image: calor-chat:${CALOR_TAG:?CALOR_TAG is not set}
+    mem_limit: 192m
+    environment:
+      PORT: "3031"
+      REDIS_URL: redis://redis:6379
+      REDIS_KEY_PREFIX: calor:staging:chat
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      default: {}
+      edge:
+        aliases: [calor-staging-chat]
+
+  stream:
+    <<: *app
+    image: calor-stream:${CALOR_TAG:?CALOR_TAG is not set}
+    mem_limit: 192m
+    environment:
+      PORT: "3032"
+      REDIS_URL: redis://redis:6379
+      REDIS_KEY_PREFIX: calor:staging:stream
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      default: {}
+      edge:
+        aliases: [calor-staging-stream]
+
+networks:
+  default:
+    internal: true
+  edge:
+    name: edge-calor-staging
+    external: true
+
+volumes:
+  pgdata:
