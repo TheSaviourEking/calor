@@ -23,6 +23,9 @@ chmod 700 /etc/server-kit /etc/server-kit/backup.d
 printf '[kt]\ntype = local\n' >/etc/server-kit/rclone.conf
 chmod 600 /etc/server-kit/rclone.conf
 export SERVER_KIT_TEST_RCLONE_DIR=$remote
+# A real tmpfs stands in for the server's /run (dind's own /run is not tmpfs, and dockerd uses it).
+mkdir -p /tmp/ktrun && mount -t tmpfs -o mode=755 tmpfs /tmp/ktrun
+export SERVER_KIT_TEST_RUN_DIR=/tmp/ktrun
 
 # A database with two tables in two schemas, its port published on the dind host for PG_URL.
 docker run -d --name kt-pg -e POSTGRES_PASSWORD="$pw" -p 127.0.0.1:55432:5432 postgres:17.6-alpine >/dev/null
@@ -99,15 +102,37 @@ check "exit 0" [ "$rc" -eq 0 ]
 check "four files in daily/kt/$day" [ "$(find "$d" -type f | wc -l)" -eq 4 ]
 check "first dump unchanged" [ -f "$first" ]
 
-echo "== restore-check: PASS"
+echo "== restore-check: PASS, the key on stdin"
 rm -f "$rcfile"
-run sh "$R" kt /root/key.txt
+run sh "$R" kt - </root/key.txt
 check "exit 0" [ "$rc" -eq 0 ]
 check "PASS public.items 3" says '^PASS public.items 3$'
 check "PASS shop.orders 5" says 'PASS shop.orders 5'
 check "PASS overall" says 'PASS overall'
 check "$rcfile holds today's date" [ "$(cat "$rcfile" 2>/dev/null)" = "$day" ]
 check "no restore container left" [ -z "$(docker ps -aq --filter name=server-kit-restore)" ]
+check "nothing left in /srv/backups" workempty
+check "the key's tmpfs dir is gone" [ -z "$(ls -A /tmp/ktrun)" ]
+check "the key never printed" sh -c '! printf "%s" "$0" | grep -q AGE-SECRET-KEY' "$out"
+
+echo "== restore-check: where the key may come from"
+rm -f "$rcfile"
+run sh "$R" kt /root/key.txt
+check "a key file on a disk: refused, exit 1, points to -" sh -c '[ "$0" -eq 1 ] && printf "%s" "$1" | grep -q "on a disk; pipe the key in" && [ ! -e "$2" ]' "$rc" "$out" "$rcfile"
+ln -s /root/key.txt /tmp/ktrun/link.txt
+run sh "$R" kt /tmp/ktrun/link.txt
+check "a tmpfs symlink to a disk file: refused" [ "$rc" -eq 1 ]
+rm -f /tmp/ktrun/link.txt
+cp /root/key.txt /tmp/ktrun/key.txt
+run sh "$R" kt /tmp/ktrun/key.txt
+check "a key file on tmpfs: PASS" sh -c '[ "$0" -eq 0 ] && printf "%s" "$1" | grep -q "PASS overall"' "$rc" "$out"
+check "a key file given by path is left where it is" [ -f /tmp/ktrun/key.txt ]
+rm -f /tmp/ktrun/key.txt
+mkdir -p /root/notmpfs
+SERVER_KIT_TEST_RUN_DIR=/root/notmpfs run sh "$R" kt - </root/key.txt
+check "- when the run dir is not tmpfs: refused, nothing written there" sh -c '[ "$0" -eq 1 ] && printf "%s" "$1" | grep -q "is not tmpfs" && [ -z "$(ls -A /root/notmpfs)" ]' "$rc" "$out"
+run sh "$R" kt - </dev/null
+check "- with nothing on stdin: refused, tmpfs dir gone" sh -c '[ "$0" -eq 1 ] && [ -z "$(ls -A /tmp/ktrun)" ]' "$rc"
 check "nothing left in /srv/backups" workempty
 
 echo "== restore-check: newest complete pair, count mismatch and missing table"
@@ -116,7 +141,7 @@ cp "$newest" "$d/kt-29991231T000000Z.dump.age"
 printf 'public.items\t3\nshop.orders\t6\nshop.ghost\t1\n' | age -r "$rec" >"$d/kt-29991231T000000Z.counts.age"
 cp "$newest" "$d/kt-29991231T000001Z.dump.age"   # dump without counts: incomplete, skipped
 rm -f "$rcfile"
-run sh "$R" kt /root/key.txt
+run sh "$R" kt - </root/key.txt
 check "exit 1" [ "$rc" -eq 1 ]
 check "takes the newest complete pair" says 'kt-29991231T000000Z$'
 check "PASS public.items" says '^PASS public.items 3$'
@@ -129,12 +154,12 @@ rm -f "$d"/kt-29991231T*
 echo "== restore-check: a table only in the restore is FAIL"
 printf 'public.items\t3\n' | age -r "$rec" >"$d/kt-29991231T000000Z.counts.age"
 cp "$newest" "$d/kt-29991231T000000Z.dump.age"
-run sh "$R" kt /root/key.txt
+run sh "$R" kt - </root/key.txt
 check "exit 1, FAIL shop.orders not in the backup counts" sh -c '[ "$0" -eq 1 ] && printf "%s" "$1" | grep -q "^FAIL shop.orders restored 5, not in the backup counts$"' "$rc" "$out"
 rm -f "$d"/kt-29991231T*
 
 echo "== restore-check: wrong identity"
-run sh "$R" kt /root/other-key.txt
+run sh "$R" kt - </root/other-key.txt
 check "exit 1, FAIL overall" sh -c '[ "$0" -eq 1 ] && printf "%s" "$1" | grep -q "FAIL overall"' "$rc" "$out"
 
 echo "== restore-check: one flipped byte in the uploaded dump"
@@ -145,7 +170,7 @@ b=$(dd if="$newest" bs=1 skip="$off" count=1 2>/dev/null | od -An -tu1 | tr -d '
 printf '%b' "$(printf '\\0%03o' $(((b + 1) % 256)))" | dd of="$newest" bs=1 seek="$off" count=1 conv=notrunc 2>/dev/null
 check "the file really changed" sh -c '! cmp -s "$0" "$1"' "$newest" /tmp/newest.bak
 rm -f "$rcfile"
-run sh "$R" kt /root/key.txt
+run sh "$R" kt - </root/key.txt
 check "exit 1" [ "$rc" -eq 1 ]
 check "FAIL overall" says 'FAIL overall'
 check "$rcfile not written" [ ! -e "$rcfile" ]
@@ -267,9 +292,9 @@ check "kt, kt2 and kt-url each touched .ok" sh -c 'for n in kt kt2 kt-url; do [ 
 check "kt2 went under the remote path" [ "$(find "$bucket/nested/path/daily/kt2/$day" -type f | wc -l)" -eq 2 ]
 check "kt2 counts only schema shop" sh -c '[ "$(age -d -i /root/key.txt "$0"/*.counts.age)" = "$(printf "shop.orders\t5")" ]' "$bucket/nested/path/daily/kt2/$day"
 check "the password never printed" sh -c '! printf "%s" "$0" | grep -q s3cret' "$out"
-run sh "$R" kt2 /root/key.txt
+run sh "$R" kt2 - </root/key.txt
 check "restore-check kt2 (PG_SCHEMA): PASS" sh -c '[ "$0" -eq 0 ] && printf "%s" "$1" | grep -q "^PASS shop.orders 5$"' "$rc" "$out"
-run sh "$R" kt-url /root/key.txt
+run sh "$R" kt-url - </root/key.txt
 check "restore-check kt-url (PG_URL): PASS, two tables" sh -c '[ "$0" -eq 0 ] && [ "$(printf "%s" "$1" | grep -c "^PASS [a-z]*\\.")" -eq 2 ]' "$rc" "$out"
 envf kt-url "PG_URL=postgresql://postgres:wrongpw123@127.0.0.1:55432/postgres
 AGE_RECIPIENT=$rec

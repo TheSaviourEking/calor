@@ -1,8 +1,12 @@
 #!/bin/sh
-# Proves the newest backup can be restored (see kit/README.md, "Backups"). By hand, as root:
-#   restore-check.sh <name> <age-identity-file>
+# Proves the newest backup can be restored (see kit/README.md, "Backups"). By hand, as root,
+# from the founder's Mac, the private key on stdin, never on the server's disk:
+#   ssh root@<server> /usr/local/lib/server-kit/restore-check.sh <name> - < ~/<key file>
+#   restore-check.sh <name> <identity file on tmpfs>   (refused if the file is on a disk)
+# The key from stdin is held in a 700 dir under /run (tmpfs, RAM only; refused if /run is not
+# tmpfs) and removed on exit. It is never printed.
 # Takes the newest complete pair (dump + counts) under daily/<name>/, decrypts it into a
-# mode-700 temp dir (the identity file is read in place, never copied), restores it into a
+# mode-700 temp dir, restores it into a
 # throwaway postgres container (no network, removed afterwards), counts the rows of every table
 # again and compares them with the counts taken at backup time. Prints PASS or FAIL per table
 # and overall. On PASS writes today's date (UTC) to /var/lib/server-kit/restore-check-<name>.
@@ -13,17 +17,50 @@ lib=$(dirname "$0")/backup-lib.sh
 # shellcheck source=backup-lib.sh
 . "$lib"
 
-usage() { log "usage: restore-check.sh <name> <age-identity-file>"; exit 2; }
+usage() { log "usage: restore-check.sh <name> -|<age-identity-file on tmpfs>   (- reads the key from stdin)"; exit 2; }
 [ $# -eq 2 ] || usage
 name=$1
 identity=$2
 valid_name "$name" || usage
-case $identity in -*) usage ;; esac
+case $identity in -) ;; -*) usage ;; esac
 
 fail() { log "restore-check $name: $*"; echo "FAIL overall"; exit 1; }
 
 if [ "$(id -u)" -ne 0 ]; then log "restore-check.sh: run as root"; exit 1; fi
-[ -f "$identity" ] && [ -r "$identity" ] || fail "cannot read the identity file"
+
+# on_ram <path>: the path (symlinks resolved) is on tmpfs or ramfs, so never written to a disk.
+on_ram() {
+  p=$(readlink -f "$1" 2>/dev/null) || return 1
+  case $(stat -f -c %T "$p" 2>/dev/null) in tmpfs | ramfs) return 0 ;; esac
+  return 1
+}
+# Where the key from stdin is held. Test-only switch SERVER_KIT_TEST_RUN_DIR (ignored under
+# sudo, like the others) replaces /run; the tmpfs check applies to it all the same.
+run_dir=${T_RUN_DIR:-/run}
+
+tmp=
+iddir=
+cname=server-kit-restore-$name-$$
+cleanup() {
+  docker rm -f -v "$cname" >/dev/null 2>&1 || true
+  [ -z "$iddir" ] || rm -rf "$iddir"
+  [ -z "$tmp" ] || rm -rf "$tmp"
+}
+trap cleanup EXIT
+trap 'fail "interrupted"' HUP INT TERM
+
+if [ "$identity" = - ]; then
+  on_ram "$run_dir" || fail "$run_dir is not tmpfs: refusing to put the private key on a disk"
+  iddir=$(mktemp -d "$run_dir/server-kit-restore-key.XXXXXX") || fail "mktemp in $run_dir failed"
+  chmod 700 "$iddir"
+  cat >"$iddir/identity" || fail "reading the key from stdin failed"
+  [ -s "$iddir/identity" ] || fail "no key on stdin"
+  identity=$iddir/identity
+else
+  [ -f "$identity" ] && [ -r "$identity" ] || fail "cannot read the identity file"
+  on_ram "$identity" ||
+    fail "the identity file is on a disk; pipe the key in instead: ssh root@<server> $0 $name - < <key file>"
+fi
 env_file=$BACKUP_D/$name.env
 [ -f "$env_file" ] || fail "no $env_file"
 load_env "$env_file" || fail "bad $env_file"
@@ -34,13 +71,6 @@ mkdir -p "$WORK_ROOT"
 chmod 700 "$WORK_ROOT"
 tmp=$(mktemp -d "$WORK_ROOT/restore-$name.XXXXXX")
 chmod 700 "$tmp"
-cname=server-kit-restore-$name-$$
-cleanup() {
-  docker rm -f -v "$cname" >/dev/null 2>&1 || true
-  rm -rf "$tmp"
-}
-trap cleanup EXIT
-trap 'fail "interrupted"' HUP INT TERM
 
 # --- newest complete pair -----------------------------------------------------------------
 src=$RCLONE_REMOTE/daily/$name

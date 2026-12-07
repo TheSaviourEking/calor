@@ -24,11 +24,15 @@ TAB=$(printf '\t')
 #   SERVER_KIT_TEST_RCLONE_DIR  a dir mounted at /data (rclone's working dir) in every rclone
 #                               container, so a remote of type local outlives the container
 #   SERVER_KIT_TEST_NOW         the UTC time stamp to use, YYYYmmddTHHMMSSZ
+#   SERVER_KIT_TEST_RUN_DIR     restore-check.sh: the dir used instead of /run for the key
+#                               (it must still be tmpfs)
 T_RCLONE_DIR=
 T_NOW=
+T_RUN_DIR=
 if [ -z "${SUDO_UID:-}${SUDO_USER:-}${SUDO_COMMAND:-}" ]; then
   T_RCLONE_DIR=${SERVER_KIT_TEST_RCLONE_DIR:-}
   T_NOW=${SERVER_KIT_TEST_NOW:-}
+  T_RUN_DIR=${SERVER_KIT_TEST_RUN_DIR:-}
 fi
 
 log() {

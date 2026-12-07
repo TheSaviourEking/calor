@@ -223,9 +223,10 @@ removed. Logs go to stdout and `logger -t server-kit-cleanup`.
 
 Nightly at 03:30 server time (cron, root) every database named in `/etc/server-kit/backup.d/`
 is dumped, encrypted to the founder's age public key and copied to a bucket, where nothing is
-ever overwritten or deleted by the server. The private key is never on the server, so a stolen
-server or bucket key reveals nothing. `restore-check.sh`, run by hand with the private key,
-proves the newest backup restores.
+ever overwritten or deleted by the server. The private key is never stored on the server: it
+stays on the founder's Mac, and `restore-check.sh` takes it on stdin into RAM (tmpfs) for the
+length of one check. So a stolen server, disk image or bucket key reveals nothing.
+`restore-check.sh` proves the newest backup restores.
 
 ### Files
 
@@ -310,12 +311,24 @@ sizes, table counts, reasons; never a URL, password, rclone setting or key.
 
 ### restore-check.sh
 
+Run from the founder's Mac; the key goes over SSH on stdin and never touches the server's disk:
+
 ```sh
-# as root, by hand, with the founder's identity file brought to the server for the check only
-/usr/local/lib/server-kit/restore-check.sh calor /root/age-identity.txt
+ssh root@<server> /usr/local/lib/server-kit/restore-check.sh calor - < ~/calor-backup-age-key.txt
+# or, logged in as a user with passwordless sudo:
+ssh <user>@<server> sudo /usr/local/lib/server-kit/restore-check.sh calor - < ~/calor-backup-age-key.txt
 ```
 
-Reads the identity file in place (`age -d -i <file>`), never copies it. Lists
+(No `-t`: stdin is the key. A sudo that asks for a password cannot work this way.)
+
+The identity argument is `-` or a file path:
+- `-` reads the key from stdin into `/run/server-kit-restore-key.XXXXXX/identity` (dir 700).
+  `/run` must be tmpfs (`stat -f -c %T` says `tmpfs` or `ramfs`), otherwise it refuses before
+  reading anything. The dir is removed on exit, whatever happens. Empty stdin is refused.
+- A path is accepted only if the file (symlinks resolved) is on tmpfs or ramfs, and is read in
+  place; a file on a disk is refused with a pointer to the `-` form.
+
+`age -d -i` reads that RAM copy; the key is never printed or logged. Then it lists
 `<RCLONE_REMOTE>/daily/<name>/`, takes the newest **complete pair** (the highest stamp that has
 both `.dump.age` and `.counts.age`), downloads and decrypts it into a temp dir
 `/srv/backups/restore-<name>.XXXXXX` (700), starts `postgres:17.6-alpine` as
@@ -325,8 +338,7 @@ query and compares. It prints one line per table, `PASS <table> <count>` or `FAI
 (a table missing on either side is FAIL), then `PASS overall` or `FAIL overall`. On PASS it
 writes today's UTC date to `/var/lib/server-kit/restore-check-<name>`. The container and the
 temp dir are removed on exit, whatever happens. Exit 0 PASS, 1 FAIL (including a backup that
-does not decrypt, a missing pair or a failed restore), 2 usage. Afterwards remove the identity
-file from the server.
+does not decrypt, a missing pair or a failed restore, a key file on a disk), 2 usage.
 
 ### The founder's age key
 
@@ -337,7 +349,8 @@ age-keygen -o ~/calor-backup-age-key.txt   # prints "Public key: age1..."
 ```
 
 Keep that file off the server (password manager plus an offline copy: without it no backup can
-ever be read). Only the `age1...` public key goes to the server, as `AGE_RECIPIENT`.
+ever be read). Only the `age1...` public key is stored on the server, as `AGE_RECIPIENT`; the
+private key only ever passes through, on stdin into RAM, during `restore-check.sh`.
 `age-keygen -y ~/calor-backup-age-key.txt` prints it again.
 
 ### The bucket (B2)
@@ -391,7 +404,9 @@ Test-only switches (never set on a server):
   `EDGE_DIR` (passed on to `edge-site.sh`). `CF_IPS_URL` and `CF_IFACE` are real settings.
 - `backup.sh`, `restore-check.sh`: `SERVER_KIT_TEST_RCLONE_DIR` (a dir mounted at `/data`,
   rclone's working dir, in every rclone container, so a remote of type `local` outlives the
-  container) and `SERVER_KIT_TEST_NOW` (the UTC stamp, to test the 1st of a month). Both are
+  container), `SERVER_KIT_TEST_NOW` (the UTC stamp, to test the 1st of a month) and
+  `SERVER_KIT_TEST_RUN_DIR` (`restore-check.sh`: the dir used instead of `/run` for a key read
+  from stdin; the tmpfs check still applies, and the test mounts a real tmpfs there). All are
   ignored when the script was started through sudo (`SUDO_UID`, `SUDO_USER` or `SUDO_COMMAND`
   set), so `deploy` can never use them; every production path is fixed in the script.
 
@@ -508,8 +523,11 @@ My calls:
 30. Upload order dump then counts; after upload `rclone lsf` must show both with the local sizes
     before the `.ok` file is touched. Uploads use the work dir plus `--include /<file>` because
     rclone 1.71.1 ignores `--immutable` for a single-file source.
-31. `restore-check.sh` takes the newest *complete* pair, restores with `--no-owner
-    --no-privileges --exit-on-error` into a container with `--network none`, and treats a table
-    missing on either side as FAIL.
+31. `restore-check.sh` takes the private key as `-` on stdin (run over SSH from the founder's
+    Mac) into a 700 dir under `/run`, refusing unless `/run` is tmpfs, or as a path only if that
+    file is on tmpfs; never from a disk. It takes the newest *complete* pair, restores with
+    `--no-owner --no-privileges --exit-on-error` into a container with `--network none`, and
+    treats a table missing on either side as FAIL.
 32. Shared code in `backup-lib.sh` (sourced from the installed kit's own dir).
-33. Test-only switches `SERVER_KIT_TEST_RCLONE_DIR` and `SERVER_KIT_TEST_NOW`, ignored under sudo.
+33. Test-only switches `SERVER_KIT_TEST_RCLONE_DIR`, `SERVER_KIT_TEST_NOW` and
+    `SERVER_KIT_TEST_RUN_DIR`, ignored under sudo.
