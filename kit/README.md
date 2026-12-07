@@ -200,7 +200,8 @@ disabled, and the cron line and the unit do nothing. As root:
 
 ## cleanup.sh
 
-Weekly (Sunday 04:30, root). Touches only images named in `/etc/server-kit/images`, one name
+Weekly (Sunday 04:30, root), and after each successful Calor rollout (`sudo -n`, under the
+deploy lock). Touches only images named in `/etc/server-kit/images`, one name
 per line (`#` comments and blank lines allowed). On the Calor server:
 
 ```
@@ -215,19 +216,23 @@ it, `cleanup.sh` removes no image tag, says so, still prunes old build cache, an
 Of those images it keeps, per `/srv/*/releases/deployed` (one entry per line, oldest first,
 appended by each app's rollout), the last 3 distinct entries: a tag is kept when it equals an
 entry or ends in `-<entry>`, so an entry `<sha12>` keeps both `<sha12>` and `staging-<sha12>`.
-It also keeps any image a container uses, running or stopped, by reference and by image ID.
-Everything else of those names is removed, then build cache older than 168 h is pruned. If the
-images file or any `deployed` file is unreadable or malformed (a line that is not a plain tag,
-blank lines included), it removes nothing and exits 1. Decisions are made before anything is
+It also keeps the tag in each `/srv/*/release` and `/srv/*/release.previous` (the current and
+the previous release) and any image a container uses, running or stopped, by reference and by
+image ID. Everything else of those names is removed, then build cache older than 168 h is pruned. If the
+images file or any `deployed`, `release` or `release.previous` file is unreadable, empty or
+malformed (a line that is not a plain tag, blank lines included), it removes nothing and exits 1. Decisions are made before anything is
 removed. Logs go to stdout and `logger -t server-kit-cleanup`.
 
 ## Backups (backup.sh, restore-check.sh)
 
 Nightly at 03:30 server time (cron, root) every database named in `/etc/server-kit/backup.d/`
-is dumped, encrypted to the founder's age public key and copied to a bucket, where nothing is
-ever overwritten or deleted by the server. The private key is never stored on the server: it
+is dumped, encrypted to the founder's age public key and copied to a bucket, where the code only
+copies and never overwrites or deletes. (Whether the server's key could delete is the bucket's
+business: with Object Lock it cannot for the lock period, 14 days for Calor; after that the key
+stored on the server can delete older copies, monthly ones included.) The private key is never stored on the server: it
 stays on the founder's Mac, and `restore-check.sh` takes it on stdin into RAM (tmpfs) for the
-length of one check. So a stolen server, disk image or bucket key reveals nothing.
+length of one check (RAM can reach the swap file under memory pressure; the risk is small and
+brief, but it is not zero). So a stolen server, disk image or bucket key reveals nothing.
 `restore-check.sh` proves the newest backup restores.
 
 ### Files
@@ -469,7 +474,9 @@ Interfaces (from the Calor plan, Task 4):
 3. New `/etc/server-kit/tls` (700), mounted read-only into the edge at `/etc/caddy/tls`.
 4. New: the kit is copied to `/usr/local/lib/server-kit/` (root-owned); cron runs that copy.
 5. New: `/etc/sudoers.d/server-kit`, `deploy ALL=(root) NOPASSWD: /usr/local/lib/server-kit/backup.sh *`
-   (the rollout's pre-migration backup; `backup.sh` arrives with the backup task).
+   (the rollout's pre-migration backup; `backup.sh` arrives with the backup task) and
+   `deploy ALL=(root) NOPASSWD: /usr/local/lib/server-kit/cleanup.sh` (no arguments: the
+   rollout's image cleanup under its deploy lock, after the release is recorded).
 6. New: the Caddyfile's global block imports `/etc/caddy/global.d/*.caddy`; the edge mounts
    `global.d/`, and `edge-site.sh` validates with `global.d` and the tls dir mounted too.
 

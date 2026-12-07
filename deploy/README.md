@@ -41,8 +41,15 @@ server never builds anything. Then, on the server, in this order:
    copy. Chat and stream work the same way. Staging has one copy of each, so it blinks briefly.
 6. **Site file and record.** The web address settings are refreshed, and the server writes down
    which release is live (`/srv/calor/release`).
+7. **Clean-up.** After a successful deploy the server removes images it no longer needs. It
+   always keeps the live release and the one before it, and the last three. If this step fails,
+   the deploy is still live and the job says so as a warning.
 
 Running the same deploy again is safe: every step can be repeated.
+
+**If the connection drops in the middle** (the GitHub job fails with a lost connection, or you
+close the Mac during a by-hand deploy), the server side stops where it was, possibly between the
+two copies of the shop. Nothing is lost: run the same deploy again and it finishes.
 
 ## 2. Deploying by hand from the Mac (if GitHub is down)
 
@@ -93,8 +100,8 @@ ssh root@SERVER "su -s /bin/sh deploy -c 'sh /srv/calor/current/deploy/rollback.
 
 For staging use `/srv/calor-staging/current/deploy/rollback.sh staging`. To go to a particular
 release, add its sha12 at the end (`... production 3f9c1a2b4d5e`). Rolling back twice brings you
-back to where you started. A rollback needs the old release's programs still on the server (the weekly
-cleanup keeps the last three); if they are gone it says so and changes nothing, and you ship that
+back to where you started. A rollback needs the old release's programs still on the server (the
+clean-up after each deploy keeps the live release, the one before it and the last three); if they are gone it says so and changes nothing, and you ship that
 release again as in section 2.
 
 To see which releases exist:
@@ -180,12 +187,17 @@ Staging runs jobs only by hand, with `/srv/calor-staging/current/deploy/run-job.
 
 Every night at 03:30 (server time, UTC) the database is dumped, **locked with your age key**
 (only you can open it) and copied to the Backblaze B2 bucket `<backup-bucket>`.
-Nothing on the server can delete those copies. Daily copies are kept 14 days and the one from the
-1st of each month for a year. Every production deploy also takes a backup first.
+For the first 14 days a copy cannot be deleted or changed by anyone, the server included (Object
+Lock). After 14 days that protection ends: the key stored on the server can delete a copy older
+than that, so the monthly copies kept for a year are **not** safe from someone who takes over the
+server. Daily copies are kept 14 days and the one from the 1st of each month for a year. Every
+production deploy also takes a backup first.
 
 A backup that has never been restored is only a hope. **Once a month**, prove that the newest one
 restores. Run this on the Mac. It sends your private key to the server's memory for the length of
-the check, never to its disk:
+the check, never to its disk (it sits in RAM; under heavy memory pressure the operating system
+could in theory move RAM contents to the server's swap file, which is on disk and not encrypted.
+The risk is small and brief, but it is not zero):
 
 ```sh
 ssh root@SERVER /usr/local/lib/server-kit/restore-check.sh calor - < ~/calor-backup-age-key.txt
@@ -204,6 +216,98 @@ To run a backup now (it also refreshes the freshness mark that the watch looks a
 ```sh
 ssh root@SERVER /usr/local/lib/server-kit/backup.sh calor
 ```
+
+### Restoring production from a backup (your procedure)
+
+Use this only when the live database is damaged or lost: a bad database change, deleted data, a
+lost disk. It **replaces the live database with the backup**: everything saved after the backup
+is gone. You run it yourself, from the Mac, with the real database; your developer can read along
+but should not hold your key. The restore check above only proves a backup restores; this does the
+real thing.
+
+**1. Pick the backup.** Backups are in `daily/calor/<date>/` as `calor-<stamp>.dump.age`. The
+backup taken by a deploy is the newest one before that deploy's time (the stamp is UTC,
+`YYYYmmddTHHMMSSZ`). Log in to the server and list them:
+
+```sh
+ssh root@SERVER
+rc() { docker run --rm --mount type=bind,src=/etc/server-kit/rclone.conf,dst=/config/rclone/rclone.conf,readonly rclone/rclone:1.71.1 --config /config/rclone/rclone.conf "$@" </dev/null; }
+rc lsf -R --files-only b2:<backup-bucket>/daily/calor/ | grep '\.dump\.age$'
+```
+
+Write down the one you want, for example `2026-12-20/calor-20261220T033000Z.dump.age`. If the
+damage is the newest data only, take the newest. (`rc` and the next steps are all typed in this
+one login; leave it open.)
+
+**2. Keep what is there now.** The bucket never overwrites, so a backup of the damaged state costs
+nothing and may still be useful:
+
+```sh
+/usr/local/lib/server-kit/backup.sh calor
+```
+
+**3. Stop the shop.** This takes the site down until step 8. Postgres and Redis keep running.
+
+```sh
+cd /srv/calor/current
+dcp() { CALOR_TAG=$(cat /srv/calor/release) CALOR_ENV_FILE=/srv/calor/env docker compose -p calor -f deploy/compose.yml --env-file /srv/calor/env "$@"; }
+dcp stop web web2 chat chat2 stream stream2
+```
+
+**4. Give the server your key, in memory only.** From a second terminal on the Mac (the key goes
+over SSH on stdin into `/run`, which is RAM, like the restore check):
+
+```sh
+ssh root@SERVER 'stat -f -c %T /run | grep -qx tmpfs && umask 077 && mkdir -p -m 700 /run/calor-restore && cat > /run/calor-restore/key' < ~/calor-backup-age-key.txt
+```
+
+It must print nothing and succeed. (If `/run` were not RAM it refuses.) The same swap remark as
+in the restore check above applies.
+
+**5. Replace the database.** Back in the server login. The dump is downloaded, decrypted and
+restored in one stream; the readable dump never touches the disk. Put the file name from step 1
+in place of the example:
+
+```sh
+f=2026-12-20/calor-20261220T033000Z.dump.age
+docker exec calor-postgres-1 psql -U calor -d postgres -c 'DROP DATABASE calor WITH (FORCE)' -c 'CREATE DATABASE calor'
+rc cat "b2:<backup-bucket>/daily/calor/$f" | age -d -i /run/calor-restore/key | docker exec -i calor-postgres-1 pg_restore -U calor -d calor --no-owner --exit-on-error
+rm -rf /run/calor-restore
+```
+
+No output from `pg_restore` means it worked. If it prints an error, the database is incomplete:
+do not start the shop; repeat this step (the first command makes it empty again) with the same
+or an earlier file, and keep your key out of the terminal history. The last line removes your key
+from the server (do it even after a failure).
+
+**6. Put the backup role back, then the database layout.**
+
+```sh
+docker exec -i calor-postgres-1 psql -q -v ON_ERROR_STOP=1 -U calor -d calor < /srv/calor/current/deploy/sql/backup-role.sql
+dcp run --rm -T migrate
+```
+
+The migration brings an older backup up to the layout the running release expects. If you are
+restoring because **a database change of the release itself was the problem**, do not run
+`migrate`: the same change would run again. Instead go back to the release that matches the
+backup (the one before the bad deploy, from `cat /srv/calor/releases/deployed`) with
+`sh /srv/calor/current/deploy/rollback.sh production <sha12>` as the `deploy` user (section 3);
+it starts the shop on that release, so continue at step 8.
+
+**7. Start the shop.**
+
+```sh
+dcp up -d --no-deps --no-build --wait --wait-timeout 180 web web2 chat chat2 stream stream2
+```
+
+**8. Check.** From the Mac:
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' https://calo.one/api/health
+```
+
+It must print `200`. Then open the shop and look at the newest order or product you expect to
+exist. Tell your developer what you restored and why; the database is now as of the backup time.
 
 ## 7. Watching
 
@@ -302,6 +406,17 @@ ssh root@SERVER 'umask 077; cat > /etc/server-kit/tls/calo.one.key' < ~/calo.one
 ssh root@SERVER /usr/local/lib/server-kit/cloudflare.sh enable
 ```
 
+From now on a request that goes straight to the server's address is dropped, from the Mac too.
+So to check that the server itself answers before you move a DNS record, run the check **on the
+server**, not from the Mac:
+
+```sh
+ssh root@SERVER 'curl -sk --resolve calo.one:443:127.0.0.1 https://calo.one/api/health -D -'
+```
+
+It must show `200` and `X-Origin: calor`. (From the Mac the same command times out: that is the
+lock working, not a broken server.) Do this check before you switch each record to the server.
+
 **5. The deploy key and GitHub.** On the Mac, make a key for deploying (no password, so GitHub
 can use it) and let the server accept it:
 
@@ -386,7 +501,7 @@ Paste, then Ctrl-D:
 ```
 PG_CONTAINER=calor-postgres-1
 PG_DB=calor
-PG_USER=calor
+PG_USER=calor_backup
 AGE_RECIPIENT=age1PASTE-YOUR-PUBLIC-KEY-HERE
 RCLONE_REMOTE=b2:<backup-bucket>
 ```

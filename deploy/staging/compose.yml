@@ -6,7 +6,7 @@
 # Memory (mem_limit): web 768m + chat 192m + stream 192m + redis 64m + postgres 256m = 1472m.
 # oom_score_adj +500 on every service: under memory pressure staging dies before live.
 # Networks: internal default (postgres, redis); app services also on edge-calor-staging only.
-# Container names stay compose's defaults (calor-staging-postgres-1 is named in the backup env).
+# Container names stay compose's defaults.
 name: calor-staging
 
 x-logging: &logging
