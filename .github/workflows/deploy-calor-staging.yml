@@ -1,0 +1,108 @@
+# Builds calor-web, calor-chat and calor-stream here (never on the server), tagged staging-<sha12>,
+# and ships them to Calor's server with deploy/ship.sh, which rolls staging out
+# (/srv/calor-staging). Live (/srv/calor) is not touched.
+#
+# Runs:
+#   - by itself, after CI passes on a push to staging in this repository (the commit CI checked);
+#   - by hand (Actions -> Deploy Calor staging -> Run workflow, branch staging): CI runs first.
+# The repository is public: a pull request, a fork, or a fork branch named staging never deploys.
+# The job checks that the commit it deploys is on staging before it builds anything.
+#
+# Settings -> Environments -> "staging":
+#   secrets:   DEPLOY_SSH_KEY (private key of the server's deploy user),
+#              DEPLOY_KNOWN_HOSTS (`ssh-keyscan <server>` output, checked by hand)
+#   variables: DEPLOY_HOST (the server's IPv4 address or host name),
+#              NEXT_PUBLIC_ENV (staging's NEXT_PUBLIC_* lines, one per line; public values only)
+name: Deploy Calor staging
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-calor-staging
+  cancel-in-progress: false
+
+jobs:
+  # A run by hand checks the commit first; an automatic run follows a passed CI run.
+  ci:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/staging'
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  deploy:
+    needs: ci
+    # workflow_run: only a passed CI run that was a push to staging in this repository. A pull
+    # request (even from a fork branch named staging) reports event pull_request, and a fork's
+    # head_repository is the fork.
+    if: >-
+      !cancelled() &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/staging' &&
+        needs.ci.result == 'success') ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'staging' && github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          # Whole history, so the commit can be checked against staging.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: The commit (must be on staging)
+        env:
+          WANT_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          printf '%s\n' "$WANT_SHA" | grep -Eqx '[0-9a-f]{40}' || { echo "::error::the commit to deploy is not a full sha"; exit 1; }
+          [ "$(git rev-parse HEAD)" = "$WANT_SHA" ] || { echo "::error::the checkout is not the commit to deploy"; exit 1; }
+          git fetch --no-tags --quiet origin +refs/heads/staging:refs/remotes/origin/staging
+          git merge-base --is-ancestor "$WANT_SHA" origin/staging \
+            || { echo "::error::the commit is not on staging; not deploying it"; exit 1; }
+          echo "SHA12=$(printf '%s' "$WANT_SHA" | cut -c1-12)" >> "$GITHUB_ENV"
+
+      - name: Public build settings
+        env:
+          NEXT_PUBLIC_ENV: ${{ vars.NEXT_PUBLIC_ENV }}
+        run: |
+          [ -n "$NEXT_PUBLIC_ENV" ] || { echo "::error::the staging environment variable NEXT_PUBLIC_ENV is not set"; exit 1; }
+          printf '%s\n' "$NEXT_PUBLIC_ENV" > "$RUNNER_TEMP/public.env"
+
+      - name: Build the images (staging-<sha12>, linux/amd64)
+        env:
+          BUILD_PLATFORM: linux/amd64
+        run: deploy/build-images.sh "staging-$SHA12" "$RUNNER_TEMP/public.env"
+
+      - name: SSH key and known host
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          [ -n "$DEPLOY_SSH_KEY" ] || { echo "::error::the staging secret DEPLOY_SSH_KEY is not set"; exit 1; }
+          [ -n "$DEPLOY_KNOWN_HOSTS" ] || { echo "::error::the staging secret DEPLOY_KNOWN_HOSTS is not set"; exit 1; }
+          umask 077
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/deploy_key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 "$RUNNER_TEMP/deploy_key" ~/.ssh/known_hosts
+
+      - name: Ship and roll out staging
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+        run: |
+          printf '%s\n' "$DEPLOY_HOST" | grep -Eqx '([0-9]{1,3}\.){3}[0-9]{1,3}|([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?' \
+            || { echo "::error::the staging environment variable DEPLOY_HOST is not an IPv4 address or host name"; exit 1; }
+          SSH_KEY_FILE="$RUNNER_TEMP/deploy_key" deploy/ship.sh "deploy@$DEPLOY_HOST" "$SHA12" staging
+
+      - name: Forget the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/deploy_key" ~/.ssh/known_hosts "$RUNNER_TEMP/public.env"

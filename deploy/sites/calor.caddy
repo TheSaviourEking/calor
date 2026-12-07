@@ -1,0 +1,61 @@
+# Calor, live. Installed on deploy as /srv/edge/sites/calor.caddy by kit/edge-site.sh (never
+# edited on the server). Cloudflare proxies every name; Caddy serves the Cloudflare origin
+# certificate for calo.one and *.calo.one from /etc/server-kit/tls (mounted at /etc/caddy/tls).
+#
+# {client_ip} is the visitor: CF-Connecting-IP when the connection comes from a Cloudflare range
+# (the kit's global.d/cloudflare.caddy), the socket address otherwise. Every reverse_proxy
+# overwrites X-Forwarded-For and X-Real-IP with it. Without that, Caddy passes the incoming
+# X-Forwarded-For through from a trusted proxy, including a first entry the visitor forged, and
+# the app rate-limits on the first entry. Test: deploy/test/forwarded-for.sh.
+#
+# X-Origin: calor marks answers from this server (the cutover check looks for it). Upstreams are
+# network aliases on edge-calor (deploy/compose.yml). Never give a site port 2019 (the edge's
+# admin API).
+
+calo.one {
+	tls /etc/caddy/tls/calo.one.pem /etc/caddy/tls/calo.one.key
+	header X-Origin calor
+	reverse_proxy calor-web:3000 calor-web2:3000 {
+		lb_policy round_robin
+		lb_try_duration 5s
+		health_uri /api/health
+		health_interval 10s
+		header_up X-Forwarded-For {client_ip}
+		header_up X-Real-IP {client_ip}
+	}
+}
+
+# The apex is canonical.
+www.calo.one {
+	tls /etc/caddy/tls/calo.one.pem /etc/caddy/tls/calo.one.key
+	header X-Origin calor
+	redir https://calo.one{uri} 301
+}
+
+# Socket.IO: the same visitor always reaches the same copy (long-polling needs it); WebSockets
+# need nothing more.
+chat.calo.one {
+	tls /etc/caddy/tls/calo.one.pem /etc/caddy/tls/calo.one.key
+	header X-Origin calor
+	reverse_proxy calor-chat:3031 calor-chat2:3031 {
+		lb_policy client_ip_hash
+		lb_try_duration 5s
+		health_uri /healthz
+		health_interval 10s
+		header_up X-Forwarded-For {client_ip}
+		header_up X-Real-IP {client_ip}
+	}
+}
+
+stream.calo.one {
+	tls /etc/caddy/tls/calo.one.pem /etc/caddy/tls/calo.one.key
+	header X-Origin calor
+	reverse_proxy calor-stream:3032 calor-stream2:3032 {
+		lb_policy client_ip_hash
+		lb_try_duration 5s
+		health_uri /healthz
+		health_interval 10s
+		header_up X-Forwarded-For {client_ip}
+		header_up X-Real-IP {client_ip}
+	}
+}

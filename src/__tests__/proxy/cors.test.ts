@@ -32,6 +32,7 @@ describe('API CORS allowlist', () => {
 
   it('does not allow localhost in production', () => {
     vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('NEXT_PUBLIC_BASE_URL', 'https://calo.one')
     expect(corsOriginFor('http://localhost:3000')).toBeNull()
   })
 

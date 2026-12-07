@@ -5,7 +5,10 @@ import { config } from '@/lib/config'
 import { rateLimitByIp } from '@/lib/rate-limit'
 import { EMAIL_PREHEADERS, EMAIL_SUBJECTS, preheaderHtml } from '@/lib/discretion'
 
-const resend = new Resend(config.resend.apiKey)
+let resendClient: Resend | undefined
+function getResend(): Resend {
+  return (resendClient ??= new Resend(config.resend.apiKey))
+}
 
 function escapeHtml(value: string): string {
   return value
@@ -49,7 +52,7 @@ export async function POST(request: NextRequest) {
     const giftMessage = order.giftMessage ? escapeHtml(order.giftMessage) : ''
 
     // Send anonymous gift notification email
-    await resend.emails.send({
+    await getResend().emails.send({
       from: 'Gift notification <gifts@calo.one>',
       to: recipientEmail,
       subject: EMAIL_SUBJECTS.giftCard,

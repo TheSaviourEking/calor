@@ -1,0 +1,19 @@
+# Installed as /etc/cron.d/server-kit by setup.sh. Runs the installed copy of the kit in
+# /usr/local/lib/server-kit, never a release directory.
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# Weekly: remove image tags nobody needs, prune old build cache.
+30 4 * * 0 root /usr/local/lib/server-kit/cleanup.sh >/dev/null 2>&1
+
+# Monthly: Cloudflare's IPv4 ranges for the origin firewall and the edge's trusted proxies.
+# Does nothing unless Cloudflare mode is enabled (cloudflare.sh enable).
+17 5 1 * * root /usr/local/lib/server-kit/cloudflare.sh refresh >/dev/null 2>&1
+
+# Nightly: encrypted Postgres backups off the server, one per /etc/server-kit/backup.d/<name>.env.
+# Results go to syslog (logger -t server-kit-backup) and /var/lib/server-kit/backup-<name>.ok.
+30 3 * * * root /usr/local/lib/server-kit/backup.sh >/dev/null 2>&1
+
+# Every 5 minutes: checks the server and pings healthchecks.io (/etc/server-kit/watch.env).
+# Failures go to syslog (logger -t server-kit-watch); a missed ping is what raises the alarm.
+*/5 * * * * root /usr/local/lib/server-kit/watch.sh >/dev/null 2>&1

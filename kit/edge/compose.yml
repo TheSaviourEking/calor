@@ -1,0 +1,31 @@
+# The shared edge: the only container on the server that publishes ports. Installed by
+# setup.sh as /srv/edge/compose.yml. Its networks come from /srv/edge/networks.yml, which
+# setup.sh generates, so every command names both files:
+#   docker compose -f /srv/edge/compose.yml -f /srv/edge/networks.yml up -d
+# Site files live in /srv/edge/sites and are written only by edge-site.sh.
+name: edge
+
+services:
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    ports:
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+      - "0.0.0.0:443:443/udp"
+    volumes:
+      # A single-file mount: change this file in place (cat >), never replace it.
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites:/etc/caddy/sites:ro
+      - ./global.d:/etc/caddy/global.d:ro
+      - /etc/server-kit/tls:/etc/caddy/tls:ro
+      - caddy_data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+volumes:
+  caddy_data:

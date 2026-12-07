@@ -1,0 +1,9 @@
+# The edge's main file: global options only, then every site file. The admin API listens on
+# localhost:2019 inside the container and is never published. global.d holds server-wide
+# options (for example the Cloudflare trusted-proxy snippet) and is empty without them.
+{
+	admin localhost:2019
+	import /etc/caddy/global.d/*.caddy
+}
+
+import /etc/caddy/sites/*.caddy

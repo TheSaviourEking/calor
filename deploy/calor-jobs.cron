@@ -1,0 +1,11 @@
+# Calor's timed jobs, live only. Installed by hand as /etc/cron.d/calor-jobs (root, 644).
+# Each runs deploy/run-job.sh of the current release as deploy; it logs one status line via
+# `logger -t calor-job` (journalctl -t calor-job), so cron's own output is discarded.
+# Staging runs jobs only by hand: /srv/calor-staging/current/deploy/run-job.sh staging <job>.
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+0 */6 * * * deploy sh /srv/calor/current/deploy/run-job.sh production abandoned-cart >/dev/null 2>&1
+0 9 * * * deploy sh /srv/calor/current/deploy/run-job.sh production price-alerts >/dev/null 2>&1
+0 */4 * * * deploy sh /srv/calor/current/deploy/run-job.sh production stock-alerts >/dev/null 2>&1
+0 0 * * * deploy sh /srv/calor/current/deploy/run-job.sh production gift-cards >/dev/null 2>&1

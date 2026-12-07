@@ -228,6 +228,8 @@ describe('other handlers', () => {
 const PUBLIC_HANDLERS: string[] = [
   // Health check: static JSON
   'GET /api/',
+  // Readiness check for the edge, rollouts and the watch: { ok } only, no data
+  'GET /api/health',
 
   // Sign-in, sign-up and token flows: there is no session yet; each checks its
   // own credential, token or OAuth state

@@ -1,0 +1,7 @@
+# Test only (deploy/test/forwarded-for.sh): the edge publishes nothing (the test's clients reach
+# it over a test network) and its tls mount points at a temp dir. Never used on a server.
+services:
+  caddy:
+    ports: !reset []
+    volumes:
+      - ${CALORTEST_TLS_DIR:?}:/etc/caddy/tls:ro
