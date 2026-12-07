@@ -5,11 +5,15 @@
 #   sh deploy/test/compose.sh <tag>    # also brings both stacks up, with calor-web:<tag>,
 #                                      # calor-chat:<tag>, calor-stream:<tag> already loaded
 #                                      # (deploy/build-images.sh <tag> <public env file>)
-# The stacks run as the real projects calor and calor-staging, with an env file of placeholders,
-# one after the other; the test refuses to start if either project already has containers. It
-# creates the external networks edge-calor and edge-calor-staging when they are missing and removes
-# only those it created. Everything else it creates (containers, volumes, the projects' own
-# networks, temp files) is removed on exit, pass or fail. Images are never removed.
+# The real projects calor and calor-staging are never touched: the static checks only run
+# `docker compose config` (no -p, nothing started or removed), and the stacks run under the
+# test-only project names calortest-live and calortest-staging, one after the other, with an env
+# file of placeholders. Every up, run and down names only those. The stacks need the external
+# networks edge-calor and edge-calor-staging, which carry the live aliases; the test refuses the
+# stack phase if either already exists (an edge would send traffic to the test containers),
+# creates them and removes them on exit. Containers, volumes and networks of the two test
+# projects and the temp files are removed on exit, pass or fail, only if the stack phase began.
+# Images are never removed. deploy/test/compose-safety.sh checks that a project calor survives.
 # jq programs and sh -c scripts are single-quoted on purpose.
 # shellcheck disable=SC2016
 set -eu
@@ -20,13 +24,22 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/calortest-compose.XXXXXX")
 curl_img=curlimages/curl:8.23.0
 pg_img=postgres:17.6-alpine
 created_nets=
+stacks_started=0
+live_project=calortest-live
+stg_project=calortest-staging
 
-live() { CALOR_TAG=${tag:-t} CALOR_ENV_FILE="$work/env" docker compose -p calor -f "$root/deploy/compose.yml" --env-file "$work/env" "$@"; }
-stg() { CALOR_TAG=${tag:-t} CALOR_ENV_FILE="$work/env" docker compose -p calor-staging -f "$root/deploy/staging/compose.yml" --env-file "$work/env" "$@"; }
+# Read-only: `config` only, with the files' own project names (calor, calor-staging).
+live_cfg() { CALOR_TAG=${tag:-t} CALOR_ENV_FILE="$work/env" docker compose -f "$root/deploy/compose.yml" --env-file "$work/env" "$@"; }
+stg_cfg() { CALOR_TAG=${tag:-t} CALOR_ENV_FILE="$work/env" docker compose -f "$root/deploy/staging/compose.yml" --env-file "$work/env" "$@"; }
+# The stacks: test-only project names, always.
+live() { live_cfg -p "$live_project" "$@"; }
+stg() { stg_cfg -p "$stg_project" "$@"; }
 
 finish() {
-  live --profile migrate down -v --remove-orphans >/dev/null 2>&1 || true
-  stg --profile migrate down -v --remove-orphans >/dev/null 2>&1 || true
+  if [ "$stacks_started" -eq 1 ]; then
+    live --profile migrate down -v --remove-orphans >/dev/null 2>&1 || true
+    stg --profile migrate down -v --remove-orphans >/dev/null 2>&1 || true
+  fi
   for n in $created_nets; do docker network rm "$n" >/dev/null 2>&1 || true; done
   rm -rf "$work"
 }
@@ -123,8 +136,8 @@ static_checks() { # static_checks <name> <dc function> <oom> <mem total bytes> <
     and (.networks | keys) == ["default"]'
 }
 
-static_checks live live -500 4429185024 96mb   # 2x1g + 4x256m + 128m + 1g = 4224m
-static_checks staging stg 500 1543503872 48mb   # 768m + 2x192m + 64m + 256m = 1472m
+static_checks live live_cfg -500 4429185024 96mb   # 2x1g + 4x256m + 128m + 1g = 4224m
+static_checks staging stg_cfg 500 1543503872 48mb   # 768m + 2x192m + 64m + 256m = 1472m
 
 rc=0; CALOR_ENV_FILE="$work/env" docker compose -f "$root/deploy/compose.yml" --env-file "$work/env" config -q >/dev/null 2>&1 || rc=$?
 check "live: no CALOR_TAG -> config fails" [ "$rc" -ne 0 ]
@@ -151,17 +164,21 @@ done
 for img in "$curl_img" "$pg_img" redis:8.2.12-alpine; do
   docker image inspect "$img" >/dev/null 2>&1 || docker pull -q "$img" >/dev/null
 done
-for p in calor calor-staging; do
+for p in "$live_project" "$stg_project"; do
   if [ -n "$(docker ps -aq --filter "label=com.docker.compose.project=$p")" ]; then
-    echo "FAIL: project $p already has containers here; refusing to touch it"; exit 1
+    echo "FAIL: test project $p already has containers (an earlier run?); remove them first"; exit 1
   fi
 done
 for n in edge-calor edge-calor-staging; do
-  if ! docker network inspect "$n" >/dev/null 2>&1; then
-    docker network create "$n" >/dev/null
-    created_nets="$created_nets $n"
+  if docker network inspect "$n" >/dev/null 2>&1; then
+    echo "FAIL: network $n exists here (a real edge network?); the test stacks would join it with the live aliases; refusing"; exit 1
   fi
 done
+for n in edge-calor edge-calor-staging; do
+  docker network create "$n" >/dev/null
+  created_nets="$created_nets $n"
+done
+stacks_started=1
 
 # GET from a curl container on a network; prints the HTTP status.
 status() { # status <network> <url> [curl args]
@@ -226,9 +243,10 @@ stack_checks() { # stack_checks <name> <dc function> <project> <edge network> <a
     sh -c '! docker run --rm --network "$0_default" "$1" psql -h postgres -U calor_backup -d calor -w -c "select 1" >/dev/null 2>&1' "$project" "$pg_img"
 }
 
-stack_checks live live calor edge-calor calor- web web2 chat chat2 stream stream2
-check "live: down -v" sh -c 'CALOR_TAG="$0" CALOR_ENV_FILE="$1" docker compose -p calor -f "$2" --env-file "$1" down -v --remove-orphans >/dev/null 2>&1' "$tag" "$work/env" "$root/deploy/compose.yml"
-stack_checks staging stg calor-staging edge-calor-staging calor-staging- web chat stream
+stack_checks live live "$live_project" edge-calor calor- web web2 chat chat2 stream stream2
+rc=0; live --profile migrate down -v --remove-orphans >/dev/null 2>&1 || rc=$?
+check "live ($live_project): down -v" [ "$rc" -eq 0 ]
+stack_checks staging stg "$stg_project" edge-calor-staging calor-staging- web chat stream
 
 echo
 if [ "$fails" -eq 0 ]; then echo "compose: all passed"; else echo "compose: $fails failed"; exit 1; fi
