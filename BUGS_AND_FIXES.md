@@ -1,5 +1,7 @@
 # CALŌR — Bugs & Fixes Tracker
 
+> Historical (June 2026 audit). Hosting and deploying are now described in [deploy/README.md](./deploy/README.md); items below may be stale.
+
 > Generated: 2026-06-15  
 > Deep audit of all source files, API routes, auth flows, config, stores, and components.  
 > Check off items as they are fixed.
