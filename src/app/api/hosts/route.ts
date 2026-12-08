@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { requireAdminUser } from '@/lib/auth/guards'
 
 // GET /api/hosts - List stream hosts
 export async function GET(request: NextRequest) {
@@ -14,15 +15,10 @@ export async function GET(request: NextRequest) {
       where.isLive = true
     }
 
+    // Hosts appear under their displayName; the account's real name never leaves
     const hosts = await db.streamHost.findMany({ /* take: handled */
       where,
       include: {
-        customer: {
-          select: {
-            firstName: true,
-            lastName: true,
-          },
-        },
         _count: {
           select: {
             streams: true,
@@ -50,6 +46,9 @@ export async function GET(request: NextRequest) {
 // POST /api/hosts - Create a new host profile (admin only)
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAdminUser()
+    if (!auth.ok) return auth.response
+
     const body = await request.json()
     const { customerId, displayName, bio, avatar, socialLinks } = body
 

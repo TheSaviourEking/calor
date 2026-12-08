@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { publicDisplayName } from '@/lib/discretion'
 
 // GET /api/streams/[id]/chat - Get chat history
 export async function GET(
@@ -25,19 +26,32 @@ export async function GET(
       where,
       orderBy: { createdAt: 'desc' },
       take: limit,
-      include: {
-        customer: {
-          select: {
-            firstName: true,
-            lastName: true,
-          },
-        },
+      select: {
+        id: true,
+        message: true,
+        type: true,
+        createdAt: true,
+        isPinned: true,
+        isHighlighted: true,
+        reactionCounts: true,
+        guestName: true,
+        customer: { select: { nickname: true, firstName: true, lastName: true } },
       },
     })
 
-    // Reverse to get chronological order
+    // Public chat history: display fields only, never the sender's id, last
+    // name or moderation details. Reverse to get chronological order.
     return NextResponse.json({
-      messages: messages.reverse(),
+      messages: messages.reverse().map((m) => ({
+        id: m.id,
+        message: m.message,
+        type: m.type,
+        createdAt: m.createdAt,
+        isPinned: m.isPinned,
+        isHighlighted: m.isHighlighted,
+        reactionCounts: m.reactionCounts,
+        displayName: m.customer ? publicDisplayName(m.customer) : m.guestName || 'Guest',
+      })),
     })
   } catch (error) {
     console.error('Error fetching chat messages:', error)

@@ -4,8 +4,13 @@ import type { NextRequest } from "next/server";
 // Only sub-pages like "/account/orders", "/account/settings" etc. are protected.
 const PROTECTED_ROUTES = ["/account/", "/admin", "/host", "/checkout"];
 
+// The proxy skips built assets and the files in public/. The image resizer (/_next/image)
+// fetches the original file from the app itself without the visitor's age cookie, so an
+// age-gated public/ file reaches it as a redirect and every resized image fails.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|images/|favicon\\.ico|robots\\.txt|site\\.webmanifest|apple-touch-icon\\.png|android-chrome-|favicon-).*)",
+  ],
 };
 
 export function proxy(request: NextRequest) {
@@ -27,10 +32,16 @@ export function proxy(request: NextRequest) {
   // CORS for API routes
   if (pathname.startsWith("/api/")) {
     const origin = request.headers.get("origin");
-    const allowedOrigins = [
-      process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000",
-      "https://calorco.com",
-    ];
+    // Each deployment trusts calo.one plus its own origin. Staging gets
+    // staging.calo.one via NEXT_PUBLIC_BASE_URL, so production never grants
+    // credentialed CORS to it.
+    const allowedOrigins = ["https://calo.one", "https://www.calo.one"];
+    if (process.env.NEXT_PUBLIC_BASE_URL) {
+      allowedOrigins.push(process.env.NEXT_PUBLIC_BASE_URL);
+    }
+    if (process.env.NODE_ENV !== "production") {
+      allowedOrigins.push("http://localhost:3000");
+    }
     if (origin && allowedOrigins.includes(origin)) {
       response.headers.set("Access-Control-Allow-Origin", origin);
       response.headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");

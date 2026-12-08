@@ -1,0 +1,18 @@
+title = "calor gitleaks config"
+
+[extend]
+useDefault = true
+
+# Every entry below was checked by hand: the match is an obvious placeholder, not a credential.
+[allowlist]
+description = "Hand-checked placeholders"
+regexTarget = "match"
+regexes = [
+  # Stripe test key whose value is the word "placeholder": .env.example, CI env, tests, code fallback
+  '''sk_test_placeholder''',
+  # Example cron header in the old DEPLOYMENT.md: template text, not a secret
+  '''your-cron-secret-key''',
+  # Throwaway values written by the deploy test scripts (deploy/test/*.sh); they only
+  # ever exist in disposable calortest-* Docker projects
+  '''calortest[-a-z]*[0-9a-f]+''',
+]

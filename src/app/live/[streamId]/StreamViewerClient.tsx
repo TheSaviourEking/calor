@@ -1,9 +1,10 @@
 'use client'
 
 import { useEffect, useState, useRef } from 'react'
+import ProductPhoto from '@/components/product/ProductPhoto'
+import type { PhotoTreatment } from '@/lib/photos/types'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
-import Image from 'next/image'
 import { io, Socket } from 'socket.io-client'
 import {
   Users, Send, Clock, Zap, Loader2
@@ -14,6 +15,7 @@ import { Track } from 'livekit-client'
 import '@livekit/components-styles'
 import ClientWrapper from '@/components/layout/ClientWrapper'
 import { useCartStore, useLocaleStore } from '@/stores'
+import { realtimeAuth } from '@/lib/realtime-client'
 
 function StreamVideo() {
   const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare])
@@ -34,7 +36,7 @@ interface Product {
   id: string
   name: string
   slug: string
-  images: Array<{ url: string; altText: string }>
+  images: Array<{ url: string; altText: string; treatment?: string }>
   variants: Array<{ id: string; name: string; price: number; stock: number }>
   category: { name: string; slug: string }
 }
@@ -67,16 +69,11 @@ interface ChatMessage {
   id: string
   message: string
   type: string
-  customerId: string | null
-  guestName: string | null
   isPinned: boolean
   isHighlighted: boolean
   reactionCounts: string | null
   createdAt: string
-  customer?: {
-    firstName: string
-    lastName: string
-  }
+  displayName: string
 }
 
 interface Stream {
@@ -177,6 +174,7 @@ export default function StreamViewerClient() {
     const url = process.env.NEXT_PUBLIC_LIVE_STREAM_URL || '/?XTransformPort=3032'
     socketRef.current = io(url, {
       transports: ['websocket'],
+      auth: realtimeAuth,
     })
 
     const socket = socketRef.current
@@ -212,6 +210,10 @@ export default function StreamViewerClient() {
     socket.on('offer_activated', (data: { offer: Offer }) => {
       setActiveOffer(data.offer)
       toast.success(`Flash Offer: ${data.offer.title}`)
+    })
+
+    socket.on('error', (data: { message?: string }) => {
+      if (data?.message) toast.error(data.message)
     })
 
     socket.on('offer_claimed', (data: { promoCode: string }) => {
@@ -312,6 +314,7 @@ export default function StreamViewerClient() {
       price: variant.price,
       quantity: 1,
       image: product.images[0]?.url,
+      imageTreatment: product.images[0]?.treatment as PhotoTreatment | undefined,
     })
 
     // Track analytics
@@ -428,7 +431,7 @@ export default function StreamViewerClient() {
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 bg-warm-gray/30 flex items-center justify-center">
                     {stream.host.avatar ? (
-                      <Image src={stream.host.avatar} alt={stream.host.displayName} width={40} height={40} className="object-cover" />
+                      <img src={stream.host.avatar} alt={stream.host.displayName} width={40} height={40} className="object-cover" />
                     ) : (
                       <span className="font-body text-cream text-sm">
                         {stream.host.displayName.charAt(0).toUpperCase()}
@@ -478,11 +481,12 @@ export default function StreamViewerClient() {
                           <Link href={`/product/${sp.product.slug}`} className="block mb-2">
                             <div className="aspect-square bg-sand/20 mb-2 relative">
                               {sp.product.images[0] && (
-                                <Image
+                                <ProductPhoto
                                   src={sp.product.images[0].url}
                                   alt={sp.product.name}
-                                  fill
-                                  className="object-cover"
+                                  treatment={sp.product.images[0].treatment as PhotoTreatment | undefined}
+                                  aspect="fill"
+                                  sizes="(max-width: 1024px) 50vw, 20vw"
                                 />
                               )}
                               {sp.isPinned && (
@@ -643,10 +647,7 @@ export default function StreamViewerClient() {
                   <div className="flex items-start gap-2">
                     <div className="flex-1">
                       <span className="font-body text-warm-gray text-xs">
-                        {msg.customer
-                          ? `${msg.customer.firstName} ${msg.customer.lastName}`
-                          : msg.guestName || 'Guest'
-                        }
+                        {msg.displayName}
                       </span>
                       <p className="font-body text-cream text-sm">{msg.message}</p>
                     </div>
@@ -707,11 +708,12 @@ export default function StreamViewerClient() {
               <div key={sp.id} className="flex-shrink-0 w-32">
                 <div className="aspect-square bg-sand/20 mb-2 relative">
                   {sp.product.images[0] && (
-                    <Image
+                    <ProductPhoto
                       src={sp.product.images[0].url}
                       alt={sp.product.name}
-                      fill
-                      className="object-cover"
+                      treatment={sp.product.images[0].treatment as PhotoTreatment | undefined}
+                      aspect="fill"
+                      sizes="128px"
                     />
                   )}
                 </div>

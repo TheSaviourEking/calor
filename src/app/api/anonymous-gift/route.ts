@@ -1,22 +1,61 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Resend } from 'resend'
+import { db } from '@/lib/db'
+import { config } from '@/lib/config'
+import { rateLimitByIp } from '@/lib/rate-limit'
+import { EMAIL_PREHEADERS, EMAIL_SUBJECTS, preheaderHtml } from '@/lib/discretion'
 
-const resend = new Resend(process.env.RESEND_API_KEY)
+let resendClient: Resend | undefined
+function getResend(): Resend {
+  return (resendClient ??= new Resend(config.resend.apiKey))
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
 
 // POST - Send anonymous gift notification
 export async function POST(request: NextRequest) {
   try {
-    const { recipientEmail, orderReference, giftMessage, senderName } = await request.json()
+    const rl = await rateLimitByIp(request, 'anonymous-gift', { windowMs: 60_000, maxRequests: 5 })
+    if (!rl.allowed) {
+      return NextResponse.json({ error: 'Too many requests. Please try again later.' }, { status: 429 })
+    }
+
+    const body = await request.json()
+    const recipientEmail = typeof body.recipientEmail === 'string' ? body.recipientEmail.trim() : ''
+    const orderReference = typeof body.orderReference === 'string' ? body.orderReference.trim() : ''
 
     if (!recipientEmail || !orderReference) {
       return NextResponse.json({ error: 'Recipient email and order reference are required' }, { status: 400 })
     }
 
+    // The notification is only sent for an order that really is an anonymous
+    // gift to this recipient, and the message comes from the order, not the caller
+    const order = await db.order.findUnique({
+      where: { reference: orderReference },
+      select: { isAnonymousGift: true, recipientEmail: true, giftMessage: true, plainPackaging: true },
+    })
+    if (
+      !order ||
+      !order.isAnonymousGift ||
+      order.recipientEmail?.toLowerCase() !== recipientEmail.toLowerCase()
+    ) {
+      return NextResponse.json({ error: 'Gift order not found' }, { status: 404 })
+    }
+
+    const giftMessage = order.giftMessage ? escapeHtml(order.giftMessage) : ''
+
     // Send anonymous gift notification email
-    await resend.emails.send({
-      from: 'CALO CO. <gifts@calo.one>',
+    await getResend().emails.send({
+      from: 'Gift notification <gifts@calo.one>',
       to: recipientEmail,
-      subject: 'You have received a gift',
+      subject: EMAIL_SUBJECTS.giftCard,
       html: `
         <!DOCTYPE html>
         <html>
@@ -32,26 +71,26 @@ export async function POST(request: NextRequest) {
             .footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #E8DDD0; font-size: 12px; color: #8B7D74; }
           </style>
         </head>
-        <body>
+        <body>${preheaderHtml(EMAIL_PREHEADERS.anonymousGift)}
           <div class="container">
             <h1>You have received a gift</h1>
             
             <div class="gift-box">
               <p style="font-size: 48px; margin: 0;">A special delivery awaits you</p>
-              <p style="font-size: 18px; margin-top: 10px;">Someone special has sent you a gift from CALO CO.</p>
+              <p style="font-size: 18px; margin-top: 10px;">Someone has sent you a gift.</p>
             </div>
             
             ${giftMessage ? `<div class="message">"${giftMessage}"</div>` : ''}
             
-            ${senderName ? `<p>A message from: ${senderName}</p>` : ''}
+            <p>The sender chose to stay anonymous.</p>
             
-            <p class="order-ref">Order #${orderReference}</p>
+            <p class="order-ref">Order #${escapeHtml(orderReference)}</p>
             
             <p>Your gift is on its way! You'll receive tracking information once it ships.</p>
             
             <div class="discreet">
               <strong>About Your Delivery</strong><br>
-              Your gift will arrive in plain, unmarked packaging. No product names or brand visible on the outside. Your privacy matters to us.
+              ${order.plainPackaging ? 'Your gift will arrive in plain, unmarked packaging. ' : ''}Your privacy matters to us.
             </div>
             
             <div class="footer">

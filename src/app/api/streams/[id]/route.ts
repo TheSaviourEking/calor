@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import bcrypt from 'bcryptjs'
+import { requireStreamOwner } from '@/lib/auth/guards'
+import { PUBLIC_IMAGE_SELECT } from '@/lib/photos/public-image'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -13,6 +15,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
     const stream = await db.liveStream.findUnique({
       where: { id },
+      // Never send the RTMP key or the private-stream password hash to viewers
+      omit: { streamKey: true, password: true },
       include: {
         host: {
           select: {
@@ -31,7 +35,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
           include: {
             product: {
               include: {
-                images: { orderBy: { sortOrder: 'asc' } },
+                images: { orderBy: { sortOrder: 'asc' }, select: PUBLIC_IMAGE_SELECT },
                 variants: true,
                 category: { select: { name: true, slug: true } },
               },
@@ -64,8 +68,15 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       })
     }
 
+    // Only the owning host (or an admin) gets the RTMP key
+    let responseStream: typeof stream & { streamKey?: string } = stream
+    if ((await requireStreamOwner(id)).ok) {
+      const secret = await db.liveStream.findUnique({ where: { id }, select: { streamKey: true } })
+      if (secret) responseStream = { ...stream, streamKey: secret.streamKey }
+    }
+
     return NextResponse.json({
-      stream,
+      stream: responseStream,
       viewerCount,
     })
   } catch (error) {
@@ -81,6 +92,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 export async function PUT(request: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params
+    const auth = await requireStreamOwner(id)
+    if (!auth.ok) return auth.response
     const body = await request.json()
 
     const {
@@ -134,6 +147,8 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params
+    const auth = await requireStreamOwner(id)
+    if (!auth.ok) return auth.response
 
     // Check if stream exists
     const stream = await db.liveStream.findUnique({

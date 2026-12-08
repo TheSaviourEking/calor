@@ -1,0 +1,188 @@
+# Calor, live: project calor on the shared server, behind the kit's edge (kit/edge). The images
+# are shipped, never built or pulled here. Every command names the env file twice: as env_file
+# for the app services (below) and with --env-file, which compose reads only to fill in
+# ${POSTGRES_PASSWORD} for the postgres service (no other value of the file is used that way):
+#   CALOR_TAG=<sha12> docker compose -p calor -f deploy/compose.yml --env-file /srv/calor/env up -d
+# A missing CALOR_TAG or POSTGRES_PASSWORD fails the command instead of starting anything.
+# Migrations run only as the one-shot `migrate` service (profile migrate), never on start.
+#
+# Memory (mem_limit): web 1g + web2 1g + chat/chat2/stream/stream2 4 x 256m + redis 128m +
+# postgres 1g = 4224m. Live services get oom_score_adj -500 (staging +500), so under memory
+# pressure the kernel kills staging first.
+#
+# Networks: the default network is internal (no way out, nothing in); postgres and redis sit only
+# there. The app services also join edge-calor (created by kit/setup.sh), where the edge reaches
+# them by alias and through which they reach the internet (Stripe, Resend, R2, ...).
+# Container names stay compose's defaults (calor-postgres-1 is named in the backup env).
+name: calor
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+# Shared by the six app services and migrate.
+x-app: &app
+  pull_policy: never
+  env_file: ${CALOR_ENV_FILE:-/srv/calor/env}
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m
+  security_opt:
+    - no-new-privileges:true
+  restart: unless-stopped
+  oom_score_adj: -500
+  logging: *logging
+
+x-web: &web
+  <<: *app
+  image: calor-web:${CALOR_TAG:?CALOR_TAG is not set}
+  mem_limit: 1g
+  tmpfs:
+    - /tmp:size=64m
+    - /app/.next/cache:size=256m
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+x-chat: &chat
+  <<: *app
+  image: calor-chat:${CALOR_TAG:?CALOR_TAG is not set}
+  mem_limit: 256m
+  environment:
+    PORT: "3031"
+    REDIS_URL: redis://redis:6379
+    REDIS_KEY_PREFIX: calor:prod:chat
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+x-stream: &stream
+  <<: *app
+  image: calor-stream:${CALOR_TAG:?CALOR_TAG is not set}
+  mem_limit: 256m
+  environment:
+    PORT: "3032"
+    REDIS_URL: redis://redis:6379
+    REDIS_KEY_PREFIX: calor:prod:stream
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_DB: calor
+      POSTGRES_USER: calor
+      # Used only when pgdata is empty (first start). DATABASE_URL in the env file carries the
+      # same password (deploy/env.example).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set (pass --env-file)}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "calor", "-d", "calor"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    mem_limit: 1g
+    stop_grace_period: 60s
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    oom_score_adj: -500
+    logging: *logging
+
+  redis:
+    image: redis:8.2.12-alpine
+    # Socket.IO pub/sub only: nothing to keep, so no persistence, and no eviction (a full redis
+    # refuses writes rather than dropping adapter state).
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "96mb", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    read_only: true
+    tmpfs:
+      # The image declares VOLUME /data; a tmpfs there avoids an anonymous volume per container.
+      - /data:size=8m
+    mem_limit: 128m
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    oom_score_adj: -500
+    logging: *logging
+
+  # One-shot: CALOR_TAG=<sha12> docker compose ... run --rm migrate
+  migrate:
+    <<: *app
+    image: calor-web:${CALOR_TAG:?CALOR_TAG is not set}
+    profiles: ["migrate"]
+    command: ["bunx", "prisma", "migrate", "deploy"]
+    restart: "no"
+    mem_limit: 512m
+    environment:
+      CHECKPOINT_DISABLE: "1"
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - default
+
+  web:
+    <<: *web
+    networks:
+      default: {}
+      edge:
+        aliases: [calor-web]
+  web2:
+    <<: *web
+    networks:
+      default: {}
+      edge:
+        aliases: [calor-web2]
+
+  chat:
+    <<: *chat
+    networks:
+      default: {}
+      edge:
+        aliases: [calor-chat]
+  chat2:
+    <<: *chat
+    networks:
+      default: {}
+      edge:
+        aliases: [calor-chat2]
+
+  stream:
+    <<: *stream
+    networks:
+      default: {}
+      edge:
+        aliases: [calor-stream]
+  stream2:
+    <<: *stream
+    networks:
+      default: {}
+      edge:
+        aliases: [calor-stream2]
+
+networks:
+  default:
+    internal: true
+  edge:
+    name: edge-calor
+    external: true
+
+volumes:
+  pgdata:

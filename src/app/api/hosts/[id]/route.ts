@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { requireCustomer, requireAdminUser } from '@/lib/auth/guards'
+import { publicDisplayName } from '@/lib/discretion'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -13,12 +15,6 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     const host = await db.streamHost.findUnique({
       where: { id },
       include: {
-        customer: {
-          select: {
-            firstName: true,
-            lastName: true,
-          },
-        },
         streams: {
           where: {
             status: { in: ['live', 'scheduled', 'ended'] },
@@ -26,6 +22,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
           },
           orderBy: { scheduledStart: 'desc' },
           take: 10,
+          omit: { streamKey: true, password: true },
           include: {
             _count: {
               select: { viewers: true },
@@ -38,7 +35,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
           take: 5,
           include: {
             customer: {
-              select: { firstName: true },
+              select: { nickname: true, firstName: true, lastName: true },
             },
           },
         },
@@ -55,7 +52,13 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Host not found' }, { status: 404 })
     }
 
-    return NextResponse.json({ host })
+    // Reviewers appear by public display name only (never a real name or account id)
+    const reviews = host.reviews.map(({ customer, customerId: _customerId, ...review }) => ({
+      ...review,
+      customerName: publicDisplayName(customer),
+    }))
+
+    return NextResponse.json({ host: { ...host, reviews } })
   } catch (error) {
     console.error('Error fetching host:', error)
     return NextResponse.json(
@@ -68,7 +71,20 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 // PUT /api/hosts/[id] - Update host profile
 export async function PUT(request: NextRequest, { params }: RouteParams) {
   try {
+    const auth = await requireCustomer()
+    if (!auth.ok) return auth.response
+
     const { id } = await params
+
+    const target = await db.streamHost.findUnique({ where: { id }, select: { customerId: true } })
+    if (!target) {
+      return NextResponse.json({ error: 'Host not found' }, { status: 404 })
+    }
+    if (target.customerId !== auth.customerId) {
+      const admin = await requireAdminUser()
+      if (!admin.ok) return admin.response
+    }
+
     const body = await request.json()
 
     const { displayName, bio, avatar, socialLinks, defaultStreamDays, defaultStreamTime } = body

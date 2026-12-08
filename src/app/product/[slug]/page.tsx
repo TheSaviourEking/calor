@@ -1,3 +1,4 @@
+import { REVIEW_AUTHOR_SELECT, toPublicReview } from '@/lib/reviews/public-review';
 import { db } from "@/lib/db";
 import Link from 'next/link';
 import ClientWrapper from "@/components/layout/ClientWrapper";
@@ -13,6 +14,7 @@ interface PageProps {
 }
 
 import { Metadata } from 'next';
+import { PUBLIC_IMAGE_SELECT } from '@/lib/photos/public-image'
 
 async function getProduct(slug: string) {
   return db.product.findUnique({
@@ -20,7 +22,7 @@ async function getProduct(slug: string) {
     include: {
       category: true,
       variants: true,
-      images: { orderBy: { sortOrder: "asc" } },
+      images: { orderBy: { sortOrder: "asc" }, select: PUBLIC_IMAGE_SELECT },
       videos: {
         where: { isActive: true },
         orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }],
@@ -74,7 +76,7 @@ async function getRelatedProducts(categoryId: string, excludeId: string) {
       },
       images: {
         take: 1,
-        select: { url: true, altText: true },
+        select: { url: true, altText: true, treatment: true },
       },
       videos: {
         take: 1,
@@ -96,12 +98,7 @@ async function getReviews(productId: string) {
   const reviews = await db.review.findMany({
     where: { productId, isApproved: true },
     include: {
-      customer: {
-        select: {
-          firstName: true,
-          lastName: true,
-        },
-      },
+      customer: { select: REVIEW_AUTHOR_SELECT },
     },
     orderBy: { createdAt: 'desc' },
     take: 50,
@@ -131,7 +128,7 @@ async function getReviews(productId: string) {
     },
   };
 
-  return { reviews, summary };
+  return { reviews: reviews.map(toPublicReview), summary };
 }
 
 export default async function ProductPage({ params }: PageProps) {

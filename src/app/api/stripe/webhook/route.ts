@@ -3,7 +3,10 @@ import Stripe from 'stripe'
 import { handleStripeWebhook } from '@/lib/payments/stripe'
 import { config } from '@/lib/config'
 
-const stripe = new Stripe(config.stripe.secretKey)
+let stripeClient: Stripe | undefined
+function getStripe(): Stripe {
+  return (stripeClient ??= new Stripe(config.stripe.secretKey))
+}
 
 export async function POST(request: NextRequest) {
   const body = await request.text()
@@ -12,7 +15,7 @@ export async function POST(request: NextRequest) {
   let event: Stripe.Event
 
   try {
-    event = stripe.webhooks.constructEvent(
+    event = getStripe().webhooks.constructEvent(
       body,
       signature,
       config.stripe.webhookSecret

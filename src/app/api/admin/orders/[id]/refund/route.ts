@@ -3,9 +3,12 @@ import { db } from '@/lib/db'
 import { getSession } from '@/lib/auth'
 import Stripe from 'stripe'
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2026-01-28.clover',
-})
+let stripeClient: Stripe | undefined
+function getStripe(): Stripe {
+  return (stripeClient ??= new Stripe(process.env.STRIPE_SECRET_KEY!, {
+    apiVersion: '2026-01-28.clover',
+  }))
+}
 
 export async function POST(
   request: NextRequest,
@@ -57,7 +60,7 @@ export async function POST(
     }
 
     // Find the Stripe PaymentIntent and its charge
-    const paymentIntent = await stripe.paymentIntents.retrieve(order.paymentRef)
+    const paymentIntent = await getStripe().paymentIntents.retrieve(order.paymentRef)
     const chargeId = paymentIntent.latest_charge as string
 
     if (!chargeId) {
@@ -75,7 +78,7 @@ export async function POST(
       refundParams.amount = amountCents
     }
 
-    const refund = await stripe.refunds.create(refundParams)
+    const refund = await getStripe().refunds.create(refundParams)
 
     // Update order status
     await db.order.update({

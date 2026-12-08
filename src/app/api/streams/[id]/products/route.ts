@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { requireStreamOwner } from '@/lib/auth/guards'
+import { PUBLIC_IMAGE_SELECT } from '@/lib/photos/public-image'
 
 // GET /api/streams/[id]/products - Get products for a stream
 export async function GET(
@@ -15,7 +17,7 @@ export async function GET(
       include: {
         product: {
           include: {
-            images: { orderBy: { sortOrder: 'asc' } },
+            images: { orderBy: { sortOrder: 'asc' }, select: PUBLIC_IMAGE_SELECT },
             variants: true,
             category: { select: { name: true, slug: true } },
           },
@@ -40,6 +42,8 @@ export async function POST(
 ) {
   try {
     const { id } = await params
+    const auth = await requireStreamOwner(id)
+    if (!auth.ok) return auth.response
     const body = await request.json()
     const { productId, hostNotes, recommendationReason } = body
 
@@ -77,7 +81,7 @@ export async function POST(
             id: true,
             name: true,
             slug: true,
-            images: { take: 1 },
+            images: { take: 1, select: PUBLIC_IMAGE_SELECT },
             variants: { take: 1 },
           },
         },

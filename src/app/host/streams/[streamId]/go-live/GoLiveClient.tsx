@@ -1,9 +1,10 @@
 'use client'
 
 import { useEffect, useState, useRef } from 'react'
+import ProductPhoto from '@/components/product/ProductPhoto'
+import type { PhotoTreatment } from '@/lib/photos/types'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
-import Image from 'next/image'
 import { io, Socket } from 'socket.io-client'
 import {
   ArrowLeft, Video, VideoOff, MessageCircle, X, Zap, Eye, Pin, Loader2, Copy
@@ -14,6 +15,7 @@ import { LiveKitRoom, useTracks, VideoTrack, RoomAudioRenderer } from '@livekit/
 import { Track } from 'livekit-client'
 import '@livekit/components-styles'
 import ClientWrapper from '@/components/layout/ClientWrapper'
+import { realtimeAuth } from '@/lib/realtime-client'
 
 function HostVideo() {
   const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare])
@@ -37,7 +39,7 @@ interface Product {
   id: string
   name: string
   slug: string
-  images: Array<{ url: string }>
+  images: Array<{ url: string; treatment?: string }>
   variants: Array<{ id: string; name: string; price: number }>
   category: { name: string }
 }
@@ -53,15 +55,10 @@ interface StreamProduct {
 interface ChatMessage {
   id: string
   message: string
-  customerId: string | null
-  guestName: string | null
   isPinned: boolean
   isHighlighted: boolean
   createdAt: string
-  customer?: {
-    firstName: string
-    lastName: string
-  }
+  displayName: string
 }
 
 interface Stream {
@@ -140,6 +137,7 @@ export default function GoLiveClient() {
     const url = process.env.NEXT_PUBLIC_LIVE_STREAM_URL || '/?XTransformPort=3032'
     socketRef.current = io(url, {
       transports: ['websocket'],
+      auth: realtimeAuth,
     })
 
     const socket = socketRef.current
@@ -149,6 +147,10 @@ export default function GoLiveClient() {
         streamId,
         hostId: stream.host.id,
       })
+    })
+
+    socket.on('error', (data: { message?: string }) => {
+      if (data?.message) toast.error(data.message)
     })
 
     socket.on('new_message', (data: { message: ChatMessage }) => {
@@ -440,11 +442,12 @@ export default function GoLiveClient() {
                   >
                     <div className="aspect-square bg-sand/20 mb-2 relative">
                       {sp.product.images[0] && (
-                        <Image
+                        <ProductPhoto
                           src={sp.product.images[0].url}
                           alt={sp.product.name}
-                          fill
-                          className="object-cover"
+                          treatment={sp.product.images[0].treatment as PhotoTreatment | undefined}
+                          aspect="fill"
+                          sizes="160px"
                         />
                       )}
                     </div>
@@ -489,10 +492,7 @@ export default function GoLiveClient() {
                     <div className="flex items-start justify-between">
                       <div>
                         <span className="font-body text-warm-gray text-xs">
-                          {msg.customer
-                            ? `${msg.customer.firstName} ${msg.customer.lastName}`
-                            : msg.guestName || 'Guest'
-                          }
+                          {msg.displayName}
                         </span>
                         <p className="font-body text-cream text-sm">{msg.message}</p>
                       </div>
