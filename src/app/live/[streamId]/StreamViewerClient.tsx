@@ -16,6 +16,8 @@ import '@livekit/components-styles'
 import ClientWrapper from '@/components/layout/ClientWrapper'
 import { useCartStore, useLocaleStore } from '@/stores'
 import { realtimeAuth } from '@/lib/realtime-client'
+import { useAdultConfirmed } from '@/lib/age/client'
+import AdultConfirmInline from '@/components/age/AdultConfirmInline'
 
 function StreamVideo() {
   const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare])
@@ -128,6 +130,8 @@ export default function StreamViewerClient() {
 
   const { addItem, openCart } = useCartStore()
   const { formatPrice } = useLocaleStore()
+  // No socket, no join_stream and no LiveKit until the visitor has answered the age line.
+  const adult = useAdultConfirmed()
 
   // Generate guest ID
   const guestId = typeof window !== 'undefined'
@@ -168,7 +172,7 @@ export default function StreamViewerClient() {
 
   // WebSocket connection
   useEffect(() => {
-    if (!stream || stream.status !== 'live') return
+    if (!adult || !stream || stream.status !== 'live') return
 
     // Connect to WebSocket
     const url = process.env.NEXT_PUBLIC_LIVE_STREAM_URL || '/?XTransformPort=3032'
@@ -253,11 +257,11 @@ export default function StreamViewerClient() {
       socket.emit('leave_stream', { streamId })
       socket.disconnect()
     }
-  }, [stream?.id, stream?.status, guestId, guestName])
+  }, [adult, stream?.id, stream?.status, guestId, guestName])
 
   // Fetch LiveKit token when stream is live
   useEffect(() => {
-    if (stream?.status === 'live') {
+    if (adult && stream?.status === 'live') {
       const identity = `viewer-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
       fetch(`/api/streams/${streamId}/token`, {
         method: 'POST',
@@ -273,7 +277,7 @@ export default function StreamViewerClient() {
         })
         .catch(err => console.error('Failed to get LiveKit token:', err))
     }
-  }, [stream?.status, streamId])
+  }, [adult, stream?.status, streamId])
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -382,7 +386,11 @@ export default function StreamViewerClient() {
             {/* Video Player */}
             <div className="relative aspect-video bg-black">
               <div className="absolute inset-0 flex items-center justify-center">
-                {stream.status === 'live' && livekitToken ? (
+                {stream.status === 'live' && !adult ? (
+                  <div className="w-full max-w-md px-4">
+                    <AdultConfirmInline message="calo. is for adults. Confirm to watch the stream." />
+                  </div>
+                ) : stream.status === 'live' && livekitToken ? (
                   <LiveKitRoom serverUrl={livekitUrl} token={livekitToken} connect={true}
                     style={{ height: '100%', width: '100%' }}>
                     <StreamVideo />

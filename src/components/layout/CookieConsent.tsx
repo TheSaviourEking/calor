@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useAdultConfirmed } from '@/lib/age/client'
 
 interface ConsentState {
   essential: boolean
@@ -9,8 +10,11 @@ interface ConsentState {
 
 export default function CookieConsent() {
   const [show, setShow] = useState(false)
+  const adult = useAdultConfirmed()
 
+  // Waits for the age line to be answered, so the two bars never stack.
   useEffect(() => {
+    if (!adult) return
     const consent = document.cookie
       .split('; ')
       .find(row => row.startsWith('calor_consent='))
@@ -19,7 +23,7 @@ export default function CookieConsent() {
       const timer = setTimeout(() => setShow(true), 1000)
       return () => clearTimeout(timer)
     }
-  }, [])
+  }, [adult])
 
   function acceptAll() {
     saveConsent({ essential: true, analytics: true })
