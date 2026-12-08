@@ -4,8 +4,13 @@ import type { NextRequest } from "next/server";
 // Only sub-pages like "/account/orders", "/account/settings" etc. are protected.
 const PROTECTED_ROUTES = ["/account/", "/admin", "/host", "/checkout"];
 
+// The proxy skips built assets and the files in public/. The image resizer (/_next/image)
+// fetches the original file from the app itself without the visitor's age cookie, so an
+// age-gated public/ file reaches it as a redirect and every resized image fails.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|images/|favicon\\.ico|robots\\.txt|site\\.webmanifest|apple-touch-icon\\.png|android-chrome-|favicon-).*)",
+  ],
 };
 
 export function proxy(request: NextRequest) {
