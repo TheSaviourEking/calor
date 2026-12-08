@@ -1,7 +1,7 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
-import { AGE_COOKIE, AGE_COOKIE_MAX_AGE } from './cookie'
+import { AGE_COOKIE, AGE_COOKIE_MAX_AGE } from './constants'
 
 export const ADULT_CONFIRMED_EVENT = 'calo:adult-confirmed'
 

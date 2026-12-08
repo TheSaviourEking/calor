@@ -1,7 +1,8 @@
 import { cookies } from 'next/headers'
 
-export const AGE_COOKIE = 'calor_age_verified'
-export const AGE_COOKIE_MAX_AGE = 31536000
+import { AGE_COOKIE } from './constants'
+
+export { AGE_COOKIE, AGE_COOKIE_MAX_AGE } from './constants'
 
 /** "Confirmed" means the cookie exists with a non-empty value (the old gate wrote `true`). */
 export function isAdultCookieValue(value: string | undefined): boolean {
