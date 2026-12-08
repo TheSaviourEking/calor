@@ -36,7 +36,7 @@ export const features = {
 
   /**
    * Smart Toy Integration — requires hardware + Bluetooth API
-   * The /account/toys page exists but is stub UI
+   * Switched off in code with Wellness: see src/lib/switched-off.ts
    */
   smartToys: flag('NEXT_PUBLIC_FEATURE_TOYS', false),
 
@@ -47,15 +47,16 @@ export const features = {
   consultations: flag('NEXT_PUBLIC_FEATURE_CONSULTATIONS', true),
 
   /**
-   * Wellness Platform — daily check-ins, achievements, challenges
-   * Full build is complete and tested
+   * Wellness Platform — switched off in code: see src/lib/switched-off.ts.
+   * Nothing reads this flag; setting it does not switch the feature on.
    */
-  wellness: flag('NEXT_PUBLIC_FEATURE_WELLNESS', true),
+  wellness: flag('NEXT_PUBLIC_FEATURE_WELLNESS', false),
 
   /**
-   * Gift Registry — full build is complete
+   * Gift Registry — switched off in code: see src/lib/switched-off.ts.
+   * Nothing reads this flag; setting it does not switch the feature on.
    */
-  giftRegistry: flag('NEXT_PUBLIC_FEATURE_REGISTRY', true),
+  giftRegistry: flag('NEXT_PUBLIC_FEATURE_REGISTRY', false),
 
   /**
    * AI-powered semantic search — build is complete

@@ -11,28 +11,20 @@ import {
   Shield,
   MonitorSmartphone,
   Users,
-  Gift,
   Calendar,
   RefreshCw,
   Settings,
   MessageSquare,
-  Crown,
   Sparkles,
-  Flame,
-  Gamepad2,
   LogOut
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useAuthStore } from '@/stores/auth'
 
 const accountLinks = [
-  { label: 'Wellness Dashboard', href: '/account/wellness', icon: Flame, highlight: true },
-  { label: 'Smart Toys', href: '/account/toys', icon: Gamepad2, highlight: true },
   { label: 'Digital Library', href: '/account/digital', icon: Package },
-  { label: 'Gift Registry', href: '/registry', icon: Gift },
   { label: 'Orders', href: '/account/orders', icon: Package },
   { label: 'Wishlist', href: '/account/wishlist', icon: Heart },
-  { label: 'VIP Status', href: '/account/vip', icon: Crown },
   { label: 'Rewards Store', href: '/account/rewards', icon: Sparkles },
   { label: 'Loyalty Points', href: '/account/loyalty', icon: Star },
   { label: 'Referrals', href: '/account/referrals', icon: Users },
@@ -40,7 +32,6 @@ const accountLinks = [
   { label: 'Consultations', href: '/consultations', icon: Calendar },
   { label: 'Returns', href: '/returns', icon: RefreshCw },
   { label: 'Support', href: '/account/support', icon: MessageSquare },
-  { label: 'Couple Account', href: '/account/couple', icon: Heart },
   { label: 'Packaging', href: '/account/packaging', icon: Settings },
   { label: 'Alerts', href: '/account/alerts', icon: Bell },
   { label: 'Security', href: '/account/security', icon: Shield },

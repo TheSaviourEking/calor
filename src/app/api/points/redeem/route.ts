@@ -52,7 +52,9 @@ export async function POST(request: NextRequest) {
       where: { id: rewardId },
     })
 
-    if (!reward || !reward.isActive) {
+    // VIP is switched off (src/lib/switched-off.ts): no one can reach a tier, so a reward
+    // that requires one is not offered.
+    if (!reward || !reward.isActive || reward.minTierId) {
       return NextResponse.json(
         { error: 'Reward not found or inactive' },
         { status: 404 }
@@ -81,25 +83,6 @@ export async function POST(request: NextRequest) {
           { error: 'You have reached the redemption limit for this reward' },
           { status: 400 }
         )
-      }
-    }
-
-    // Check tier requirement
-    if (reward.minTierId) {
-      const progress = await db.customerVIPProgress.findUnique({
-        where: { customerId },
-        include: { currentTier: true },
-      })
-      const requiredTier = await db.vIPTier.findUnique({
-        where: { id: reward.minTierId },
-      })
-      if (progress?.currentTier && requiredTier) {
-        if (progress.currentTier.level < requiredTier.level) {
-          return NextResponse.json(
-            { error: `This reward requires ${requiredTier.name} tier` },
-            { status: 400 }
-          )
-        }
       }
     }
 

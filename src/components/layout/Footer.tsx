@@ -13,9 +13,6 @@ const shopLinks = [
 
 const featureLinks = [
   { label: 'All Features', href: '/features' },
-  { label: 'VIP Program', href: '/account/vip' },
-  { label: 'Wellness Platform', href: '/account/wellness' },
-  { label: 'Gift Registry', href: '/registry' },
   { label: 'Live Shopping', href: '/live' },
   { label: 'AI Recommendations', href: '/shop' },
   { label: 'AR Experience', href: '/experience' },

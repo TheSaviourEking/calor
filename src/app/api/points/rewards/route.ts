@@ -15,6 +15,8 @@ export async function GET(request: NextRequest) {
     const rewards = await db.pointsReward.findMany({ take: 50,
       where: {
         isActive: true,
+        // VIP is switched off (src/lib/switched-off.ts): tier-only rewards are not offered.
+        minTierId: null,
         AND: [
           { OR: [{ availableFrom: null }, { availableFrom: { lte: now } }] },
           { OR: [{ availableUntil: null }, { availableUntil: { gte: now } }] },
@@ -51,23 +53,6 @@ export async function GET(request: NextRequest) {
           if (customerRedemptions >= reward.perCustomerLimit) {
             available = false
             unavailableReason = 'Limit reached'
-          }
-        }
-
-        // Check tier requirement
-        if (customerId && reward.minTierId) {
-          const progress = await db.customerVIPProgress.findUnique({
-            where: { customerId },
-            include: { currentTier: true },
-          })
-          const requiredTier = await db.vIPTier.findUnique({
-            where: { id: reward.minTierId },
-          })
-          if (progress?.currentTier && requiredTier) {
-            if (progress.currentTier.level < requiredTier.level) {
-              available = false
-              unavailableReason = `Requires ${requiredTier.name} tier`
-            }
           }
         }
 
