@@ -6,8 +6,8 @@ import { usePathname } from 'next/navigation'
 import {
     Package, ShoppingBag, Users, MessageSquare,
     BarChart3, Mail, Menu, X, Target, Code, LogOut, User,
-    Beaker, Activity, Star, RotateCcw, FileText, Tag, Calendar,
-    Gift, Crown, Shield
+    Beaker, Star, RotateCcw, FileText, Tag, Calendar,
+    Gift, Shield
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useAuthStore } from '@/stores/auth'
@@ -36,7 +36,6 @@ const adminNavItems = [
     { href: '/admin/reviews', label: 'Reviews', icon: Star },
     { href: '/admin/consultations', label: 'Consultations', icon: Calendar },
     { href: '/admin/gift-cards', label: 'Gift Cards', icon: Gift },
-    { href: '/admin/vip', label: 'VIP Tiers', icon: Crown },
     // Communications
     { href: '/admin/support', label: 'Support Tickets', icon: MessageSquare },
     { href: '/admin/campaigns', label: 'Email Campaigns', icon: Mail },
@@ -47,7 +46,6 @@ const adminNavItems = [
     ...(isDev ? [
         { href: '/admin/changelog', label: 'Dev Changelog', icon: Code },
         { href: '/admin/email-test', label: 'Email Test', icon: Beaker },
-        { href: '/admin/wellness-test', label: 'Wellness Test', icon: Activity },
     ] : []),
 ]
 

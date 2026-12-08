@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { isSwitchedOff, SWITCHED_OFF_REWRITE } from "@/lib/switched-off";
 
 // Only sub-pages like "/account/orders", "/account/settings" etc. are protected.
 const PROTECTED_ROUTES = ["/account/", "/admin", "/host", "/checkout"];
@@ -27,6 +28,24 @@ export function proxy(request: NextRequest) {
       "Permissions-Policy",
       "camera=(), microphone=(), geolocation=(), interest-cohort=()"
     );
+  }
+
+  // Switched-off features (src/lib/switched-off.ts) answer 404 before the age gate and the
+  // login redirect, so visitors get "not found" rather than a sign-in prompt. (The 404 is
+  // still recognisable as a switched-off path; that is fine, nothing behind it runs.)
+  if (isSwitchedOff(pathname)) {
+    if (pathname.toLowerCase().startsWith("/api/")) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    return NextResponse.rewrite(new URL(SWITCHED_OFF_REWRITE, request.url), {
+      headers: response.headers,
+    });
+  }
+  // A request for the rewrite target itself (seen with the standalone server after a
+  // rewrite) must not go to the age gate or the login: no route exists there, so let it
+  // render the 404 page. Folders starting with "_" are private, so no real page can match.
+  if (pathname === SWITCHED_OFF_REWRITE) {
+    return response;
   }
 
   // CORS for API routes

@@ -12,7 +12,6 @@ import {
   AlertCircle,
   Loader2,
 } from 'lucide-react'
-import Link from 'next/link'
 
 interface Reward {
   id: string
@@ -135,12 +134,6 @@ export default function RewardsClient({
               {pointsBalance.toLocaleString()}
             </div>
           </div>
-          <Link
-            href="/account/vip"
-            className="font-body text-charcoal border border-charcoal px-6 py-3 hover:bg-charcoal hover:text-cream transition-colors"
-          >
-            View VIP Status
-          </Link>
         </div>
       </div>
 

@@ -3,11 +3,10 @@
 import Link from 'next/link'
 import ClientWrapper from '@/components/layout/ClientWrapper'
 import {
-  Sparkles, Gift, Heart, Crown, Shield,
-  Package, Users, Video, Focus,
-  Star, Calendar, Target,
-  ChevronRight, HeartHandshake,
-  Activity, Zap, Link2
+  Sparkles, Gift, Heart, Shield,
+  Package, Users, Focus,
+  Star,
+  ChevronRight, Zap, Link2
 } from 'lucide-react'
 
 const featureCategories = [
@@ -60,75 +59,13 @@ const featureCategories = [
     ]
   },
   {
-    title: 'Wellness Platform',
-    description: 'Tools for connection, reflection, and habit-building.',
-    features: [
-      {
-        icon: Activity,
-        title: 'Daily Reflection',
-        description: 'Track your wellness journey with mindful daily check-ins and insights.',
-        link: '/account/wellness',
-        badge: 'Wellness'
-      },
-      {
-        icon: Heart,
-        title: 'Connection Score',
-        description: 'Build intimacy with your partner through shared goals and synchronised tracking.',
-        link: '/account/couple',
-        badge: 'Partners'
-      },
-      {
-        icon: Video,
-        title: 'Smart Integration',
-        description: 'Connect and control your compatible devices with precision and privacy.',
-        link: '/account/toys',
-        badge: 'Technology'
-      },
-      {
-        icon: Calendar,
-        title: 'Wellness Calendar',
-        description: 'A visual map of your progress and upcoming milestones in your journey.',
-        link: '/account/wellness',
-        badge: null
-      },
-      {
-        icon: HeartHandshake,
-        title: 'Guided Sessions',
-        description: 'Access library of expert-led sessions for every mood and intention.',
-        link: '/account/wellness',
-        badge: 'Expertise'
-      },
-      {
-        icon: Target,
-        title: 'Personal Goals',
-        description: 'Set and achieve personal connection milestones at your own pace.',
-        link: '/account/wellness',
-        badge: null
-      }
-    ]
-  },
-  {
     title: 'Loyalty & Recognition',
     description: 'Understated rewards for our most dedicated community members.',
     features: [
       {
-        icon: Crown,
-        title: 'VIP Tiers',
-        description: 'Unlock higher levels of service as you progress from Bronze to Platinum.',
-        link: '/account/vip',
-        badge: 'Membership'
-      },
-      {
-        icon: Sparkles,
-        title: 'Points & Privilege',
-        description: 'Accumulate points through engagements and redeem for exclusive experiences.',
-        link: '/account/vip',
-        badge: 'Rewards'
-      },
-      {
         icon: Gift,
         title: 'Private Store',
-        description: 'A collection of rare items and rewards available only via tier points.',
+        description: 'A collection of rare items and rewards available only with points.',
         link: '/account/rewards',
         badge: 'Exclusive'
       },
@@ -142,23 +79,9 @@ const featureCategories = [
     ]
   },
   {
-    title: 'Gifting & Registry',
+    title: 'Gifting',
     description: 'Elevated ways to celebrate milestones and connections.',
     features: [
-      {
-        icon: Gift,
-        title: 'Gift Registry',
-        description: 'Beautifully managed lists for weddings, anniversaries, and milestones.',
-        link: '/registry',
-        badge: 'Planning'
-      },
-      {
-        icon: Users,
-        title: 'Collective Gifting',
-        description: 'Coordinate with others to contribute toward meaningful, high-value gifts.',
-        link: '/registry',
-        badge: 'Shared'
-      },
       {
         icon: Star,
         title: 'Digital Gifts',
@@ -341,7 +264,7 @@ export default function FeaturesClient() {
               Ready to experience <br />the calo. difference?
             </h2>
             <p className="font-body text-cream/60 text-lg mb-12 max-w-xl mx-auto leading-relaxed">
-              Create your account today and gain access to our full suite of personalized wellness tools and exclusive member features.
+              Create your account to track your orders, keep a wishlist and earn points on your purchases.
             </p>
             <div className="flex flex-wrap justify-center gap-6">
               <Link

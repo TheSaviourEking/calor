@@ -79,7 +79,7 @@ const knowledgeEntries = [
     },
     {
         question: 'Do you have any discounts or promotions?',
-        answer: 'We regularly offer promotions! Here\'s how to save:\n\n🎉 **Sign up for our newsletter** — Get 15% off your first order\n🏷️ **Seasonal sales** — Follow us for announcements\n👥 **Referral program** — Share your code and both you and your friend get rewards\n💎 **VIP membership** — Earn points on every purchase for exclusive discounts\n\nCheck our homepage for current promotions!',
+        answer: 'We regularly offer promotions! Here\'s how to save:\n\n🎉 **Sign up for our newsletter** — Get 15% off your first order\n🏷️ **Seasonal sales** — Follow us for announcements\n👥 **Referral program** — Share your code and both you and your friend get rewards\n💎 **Points** — Earn points on your orders and use them for discounts\n\nCheck our homepage for current promotions!',
         category: 'payment',
         keywords: 'discount,promo,promotion,sale,coupon,save,deal,offer,code',
         intent: 'payment_help',
@@ -97,7 +97,7 @@ const knowledgeEntries = [
     },
     {
         question: 'Can I browse and shop anonymously?',
-        answer: 'Yes! You can browse our entire catalog without creating an account. Guest checkout is available for all orders.\n\nCreating an account gives you benefits like order tracking, wishlist, and VIP rewards — but it\'s completely optional.',
+        answer: 'Yes! You can browse our entire catalog without creating an account. Guest checkout is available for all orders.\n\nCreating an account gives you benefits like order tracking, a wishlist and points on your purchases — but it\'s completely optional.',
         category: 'privacy',
         keywords: 'anonymous,guest,without account,no account,browse privately',
         intent: 'privacy_security',
@@ -140,7 +140,7 @@ const knowledgeEntries = [
     // ==========================================
     {
         question: 'How do I create an account?',
-        answer: 'Creating an account is quick and easy:\n\n1. Click the **account icon** in the top navigation\n2. Select **Sign Up**\n3. Enter your email and create a password\n4. Verify your email address\n\nBenefits of an account: order tracking, wishlist, VIP rewards, faster checkout, and exclusive offers!',
+        answer: 'Creating an account is quick and easy:\n\n1. Click the **account icon** in the top navigation\n2. Select **Sign Up**\n3. Enter your email and create a password\n4. Verify your email address\n\nBenefits of an account: order tracking, a wishlist, points on your purchases and faster checkout.',
         category: 'account',
         keywords: 'create account,sign up,register,new account,join',
         intent: 'account_help',
@@ -242,15 +242,15 @@ const knowledgeEntries = [
     // VIP & LOYALTY
     // ==========================================
     {
-        question: 'What is the VIP program?',
-        answer: 'The CALŌR VIP program rewards you for shopping with us:\n\n🥉 **Bronze** — Join free, earn 1x points per dollar\n🥈 **Silver** — 1.25x points, birthday bonus\n🥇 **Gold** — 1.5x points, early access, free shipping\n💎 **Platinum** — 2x points, exclusive products, priority support\n\nPoints can be redeemed for discounts on future purchases. You earn points automatically on every order!',
+        question: 'Do you have a VIP or rewards program?',
+        answer: 'You earn points on your orders and can spend them on rewards in your account. A VIP program with tiers is not available yet.',
         category: 'general',
         keywords: 'vip,loyalty,rewards,points,membership,tier,bronze,silver,gold,platinum',
         intent: 'general',
     },
     {
         question: 'How do I earn and redeem points?',
-        answer: 'Earning and using points is easy:\n\n**Earn points by:**\n• Making purchases (1 point per $1 spent, multiplied by tier)\n• Writing reviews\n• Referring friends\n• Birthday bonuses\n\n**Redeem points:**\n• Apply at checkout for instant discounts\n• 100 points = $1 off\n• Visit Account → VIP Rewards to see your balance',
+        answer: '**Earn points:** 1 point for every $1 you spend, added once your order is delivered.\n\n**Use points:**\n• Apply them at checkout: 100 points = $1 off\n• Or spend them in Account → Rewards Store\n\nSee your balance in Account → Loyalty Points.',
         category: 'general',
         keywords: 'redeem points,earn points,how many points,points balance,use points',
         intent: 'general',
@@ -272,7 +272,7 @@ const knowledgeEntries = [
     // ==========================================
     {
         question: 'Do you have educational content?',
-        answer: 'Yes! We believe education enhances every experience:\n\n📚 **Blog & Magazine** — Articles on wellness, relationships, and product guides\n🎓 **Education Hub** — In-depth guides for beginners to advanced\n👩‍⚕️ **Expert Consultations** — Book a private session with our wellness team\n🧠 **Wellness Tracking** — Track your wellness journey in your account\n\nExplore our Education section for free resources!',
+        answer: 'Yes! We believe education enhances every experience:\n\n📚 **Blog & Magazine** — Articles on wellness, relationships, and product guides\n🎓 **Education Hub** — In-depth guides for beginners to advanced\n👩‍⚕️ **Expert Consultations** — Book a private session with our wellness team\n\nExplore our Education section for free resources!',
         category: 'general',
         keywords: 'education,learn,guide,article,blog,wellness,health,information,advice',
         intent: 'general',
