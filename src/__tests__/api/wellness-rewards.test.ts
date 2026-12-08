@@ -12,7 +12,7 @@ const { db, getSession } = vi.hoisted(() => {
     loyaltyAccount: { upsert: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() },
     loyaltyTransaction: { create: vi.fn(), aggregate: vi.fn() },
     pointsRedemption: { findMany: vi.fn(), count: vi.fn(), create: vi.fn() },
-    pointsReward: { findUnique: vi.fn(), updateMany: vi.fn() },
+    pointsReward: { findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
     promotion: { create: vi.fn() },
     giftCard: { create: vi.fn() },
     dailyCheckIn: { findFirst: vi.fn(), create: vi.fn() },
@@ -34,6 +34,7 @@ import * as coupleGoals from '@/app/api/wellness/couple-goals/route'
 import * as toySessions from '@/app/api/wellness/sessions/route'
 import * as toys from '@/app/api/wellness/toys/route'
 import * as redeem from '@/app/api/points/redeem/route'
+import * as rewardsList from '@/app/api/points/rewards/route'
 import * as checkin from '@/app/api/wellness/checkin/route'
 import * as challenge from '@/app/api/wellness/challenges/[id]/route'
 
@@ -257,5 +258,25 @@ describe('points redemption', () => {
     expect((await res.json()).error).toBe('Not enough points')
     expect(db.pointsRedemption.create).not.toHaveBeenCalled()
     expect(db.promotion.create).not.toHaveBeenCalled()
+  })
+})
+
+// VIP is switched off (src/lib/switched-off.ts), so no one can reach a tier: rewards that
+// require one are neither listed nor redeemable until VIP comes back.
+describe('tier-only rewards while VIP is switched off', () => {
+  it('POST /api/points/redeem refuses a reward that requires a tier', async () => {
+    db.pointsReward.findUnique.mockResolvedValue({
+      id: 'r1', isActive: true, minTierId: 'gold', pointsCost: 10,
+      quantityAvailable: null, quantityClaimed: 0, perCustomerLimit: null,
+    })
+    const res = await redeem.POST(json('POST', { rewardId: 'r1' }))
+    expect(res.status).toBe(404)
+    expect(db.pointsRedemption.create).not.toHaveBeenCalled()
+  })
+
+  it('GET /api/points/rewards lists only rewards without a tier requirement', async () => {
+    db.pointsReward.findMany.mockResolvedValue([])
+    await rewardsList.GET(new NextRequest('http://localhost/api/points/rewards'))
+    expect(db.pointsReward.findMany.mock.calls[0][0].where.minTierId).toBeNull()
   })
 })

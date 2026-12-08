@@ -2,8 +2,8 @@
 
 import Link from 'next/link'
 import {
-  Sparkles, Gift, Heart, Crown, Shield,
-  Video, Focus, Link2
+  Sparkles, Shield,
+  Video, Focus
 } from 'lucide-react'
 
 const highlights = [
@@ -20,24 +20,6 @@ const highlights = [
     link: '/live',
   },
   {
-    icon: Heart,
-    title: 'Wellness Platform',
-    description: 'Track habits, earn rewards, and connect deeper.',
-    link: '/account/wellness',
-  },
-  {
-    icon: Crown,
-    title: 'VIP Rewards',
-    description: 'Four tiers of exclusive benefits and elevated service.',
-    link: '/account/vip',
-  },
-  {
-    icon: Gift,
-    title: 'Gift Registry',
-    description: 'Curate wishlists for any occasion or celebration.',
-    link: '/registry',
-  },
-  {
     icon: Focus,
     title: 'Virtual Try-On',
     description: 'Experience products through augmented reality.',
@@ -49,12 +31,6 @@ const highlights = [
     description: 'Plain packaging and discreet billing, guaranteed.',
     link: '/account/packaging',
   },
-  {
-    icon: Link2,
-    title: 'Couples Accounts',
-    description: 'Link profiles for a shared intimate experience.',
-    link: '/account/couple',
-  }
 ]
 
 export default function FeaturesShowcase() {
@@ -75,8 +51,7 @@ export default function FeaturesShowcase() {
             More than a store
           </h2>
           <p className="font-body text-warm-gray text-lg max-w-2xl mx-auto">
-            calo. is a complete wellness platform. Discover features designed to
-            enhance every aspect of your intimate life.
+            Discover features designed to enhance every aspect of your intimate life.
           </p>
         </div>
 

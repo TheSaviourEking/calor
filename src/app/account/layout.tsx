@@ -88,8 +88,6 @@ function MobileAccountNav({ pathname }: { pathname: string }) {
   const mobileLinks = [
     { label: 'Orders', href: '/account/orders' },
     { label: 'Wishlist', href: '/account/wishlist' },
-    { label: 'Wellness', href: '/account/wellness' },
-    { label: 'VIP', href: '/account/vip' },
     { label: 'Rewards', href: '/account/rewards' },
     { label: 'Referrals', href: '/account/referrals' },
     { label: 'Support', href: '/account/support' },
