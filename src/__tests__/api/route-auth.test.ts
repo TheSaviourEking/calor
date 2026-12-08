@@ -251,6 +251,8 @@ const PUBLIC_HANDLERS: string[] = [
 
   // Anonymous storefront writes that do not touch customer or money data
   'POST /api/newsletter', 'POST /api/quiz/submit', 'POST /api/chatbot/feedback',
+  // Sets the visitor's own age-confirmation cookie
+  'POST /api/age-confirmation',
   // Anonymous gift notice: rate limited and only sent for a matching gift order
   'POST /api/anonymous-gift',
   // Chatbot history: keyed by the widget's random conversation id
