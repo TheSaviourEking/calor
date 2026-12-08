@@ -234,7 +234,7 @@ async function main() {
     },
     {
       question: 'What payment methods do you accept?',
-      answer: 'We accept Visa, Mastercard, American Express, Discover, PayPal, and cryptocurrency (Bitcoin, Ethereum). We also accept CALŌR gift cards. All transactions are secure and encrypted.',
+      answer: 'We accept Visa, Mastercard, American Express, Discover, PayPal, and cryptocurrency (Bitcoin, Ethereum). We also accept calo. gift cards. All transactions are secure and encrypted.',
       category: 'payment',
       intent: 'payment_methods',
       keywords: 'payment,pay,card,credit,methods',

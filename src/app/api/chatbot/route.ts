@@ -615,7 +615,7 @@ function detectIntent(lowerMessage: string): { intent: string; confidence: numbe
       confidence: 0.9,
     },
     general: {
-      patterns: ['help', 'support', 'question', 'info', 'about', 'what is calor'],
+      patterns: ['help', 'support', 'question', 'info', 'about', 'what is calor', 'what is calo'],
       confidence: 0.5,
     },
   }

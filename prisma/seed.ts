@@ -74,7 +74,7 @@ async function main() {
         warnings: ['Use only with official app', 'Do not use while charging', 'Discontinue if connection issues occur']
       }),
       cleaningGuide: 'Clean each device with warm water and toy cleaner after use. Ensure devices are fully dry before charging. Store in provided case.',
-      usageGuide: 'Both partners download the CALŌR Connect app. Create a private room and share the code with your partner. Devices sync automatically. Works over any distance with internet connection.',
+      usageGuide: 'Both partners download the calo. Connect app. Create a private room and share the code with your partner. Devices sync automatically. Works over any distance with internet connection.',
       estimatedDeliveryDays: 5,
     },
     {

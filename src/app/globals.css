@@ -4,7 +4,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  /* CALŌR Brand Colors */
+  /* calo. Brand Colors */
   --color-warm-white: #FAF8F5;
   --color-cream: #F7F2EC;
   --color-sand: #E8DDD0;
@@ -108,7 +108,7 @@
 }
 
 /* ============================================================
-   CALŌR ANIMATIONS
+   calo. ANIMATIONS
    ============================================================ */
 
 /* Marquee scroll */

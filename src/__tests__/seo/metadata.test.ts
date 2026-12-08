@@ -140,7 +140,7 @@ describe('titles', () => {
     for (const f of files) {
       const text = readFileSync(f, 'utf8')
       for (const m of text.matchAll(titleValue)) {
-        if (/\|\s*calo\.|Calōr/.test(m[2])) offenders.push(`${relative(ROOT, f)}: ${m[2]}`)
+        if (/\|\s*calo\.|Cal\u014Dr/.test(m[2])) offenders.push(`${relative(ROOT, f)}: ${m[2]}`)
       }
     }
     expect(offenders).toEqual([])
