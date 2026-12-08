@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import ClientWrapper from "@/components/layout/ClientWrapper";
 import CategoryClient from "./CategoryClient";
-import Link from "next/link";
+import { notFound } from "next/navigation";
 import { serialise } from "@/lib/serialise";
 import { PUBLIC_IMAGE_SELECT } from '@/lib/photos/public-image'
 import type { Metadata } from "next";
@@ -34,9 +34,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     },
   });
 
-  if (!category) {
-    return { title: 'Category not found' };
-  }
+  if (!category) notFound();
 
   // Neutral card: a category name in a chat preview says what someone was browsing (spec 8.3).
   const metadata = pageMetadata({
@@ -78,25 +76,7 @@ export default async function CategoryPage({ params }: PageProps) {
     getProductsByCategory(categorySlug),
   ]);
 
-  if (!category) {
-    return (
-      <ClientWrapper>
-        <div className="min-h-screen pt-20 flex items-center justify-center">
-          <div className="text-center">
-            <h1 className="font-display text-charcoal text-2xl mb-4">
-              Category not found
-            </h1>
-            <Link
-              href="/shop"
-              className="font-body text-terracotta hover:underline"
-            >
-              Browse all products
-            </Link>
-          </div>
-        </div>
-      </ClientWrapper>
-    );
-  }
+  if (!category) notFound();
 
   return (
     <ClientWrapper>

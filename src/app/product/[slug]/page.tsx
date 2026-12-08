@@ -1,6 +1,6 @@
 import { REVIEW_AUTHOR_SELECT, toPublicReview } from '@/lib/reviews/public-review';
 import { db } from "@/lib/db";
-import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import ClientWrapper from "@/components/layout/ClientWrapper";
 import ProductDetailClient from "./ProductDetailClient";
 import { serialise } from "@/lib/serialise";
@@ -23,7 +23,7 @@ async function getProduct(slug: string) {
     where: { slug, published: true },
     include: {
       category: true,
-      variants: true,
+      variants: { orderBy: { id: 'asc' } },
       images: { orderBy: { sortOrder: "asc" }, select: PUBLIC_IMAGE_SELECT },
       videos: {
         where: { isActive: true },
@@ -52,9 +52,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   const product = await getProduct(slug);
 
-  if (!product) {
-    return { title: 'Product not found' };
-  }
+  if (!product) notFound();
 
   const metadata = pageMetadata({
     path: `/product/${product.slug}`,
@@ -143,25 +141,7 @@ export default async function ProductPage({ params }: PageProps) {
   const { slug } = await params;
   const product = await getProduct(slug);
 
-  if (!product) {
-    return (
-      <ClientWrapper>
-        <div className="min-h-screen pt-20 flex items-center justify-center">
-          <div className="text-center">
-            <h1 className="font-display text-charcoal text-2xl mb-4">
-              Product not found
-            </h1>
-            <Link
-              href="/shop"
-              className="font-body text-terracotta hover:underline"
-            >
-              Browse all products
-            </Link>
-          </div>
-        </div>
-      </ClientWrapper>
-    );
-  }
+  if (!product) notFound();
 
   const [relatedProducts, packagingPhotos, reviewsData] = await Promise.all([
     getRelatedProducts(product.categoryId, product.id),
