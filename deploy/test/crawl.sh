@@ -85,9 +85,11 @@ for ua_name in googlebot gptbot; do
     if [ "$code" = 200 ]; then pass "$ua_name $product -> 200"; else fail "$ua_name $product -> $code (want 200)"; fi
     check_header "$ua_name" "$product" "$page_header"
     # The product name is the <title> up to " | calo."; it must be in the body (the h1 and the markup).
+    # Next emits the HTML on one line, so count occurrences (grep -o), not lines. The title is taken
+    # still HTML-escaped, and the body escapes the same way, so names with & or ' compare equal.
     title=$(tr '\n' ' ' <"$work/b" | sed -n 's#.*<title>\([^<]*\)</title>.*#\1#p' | head -1)
     name=${title%% | calo.}
-    if [ -n "$name" ] && [ "$name" != "$title" ] && [ "$(grep -c -F -- "$name" "$work/b")" -ge 2 ]; then
+    if [ -n "$name" ] && [ "$name" != "$title" ] && [ "$(grep -o -F -- "$name" "$work/b" | wc -l | tr -d " ")" -ge 2 ]; then
       pass "$ua_name $product body carries the name '$name'"
     else
       fail "$ua_name $product body does not carry the name (title '$title')"
@@ -115,7 +117,7 @@ for ua_name in googlebot gptbot; do
 
   if [ "$mode" = index ]; then
     check_status "$ua_name" "$ua" /sitemap.xml 200
-    code=$(fetch "$ua" /account/orders)
+    fetch "$ua" /account/orders >/dev/null
     check_header "$ua_name" /account/orders 'noindex, nofollow'
   else
     check_status "$ua_name" "$ua" /sitemap.xml 404

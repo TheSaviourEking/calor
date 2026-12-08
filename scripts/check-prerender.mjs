@@ -4,6 +4,7 @@
 // dynamic; this list catches that. Never shorten it to make the check pass.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 export const REQUIRED_PAGES = [
   '/account/alerts',
@@ -45,12 +46,16 @@ export function checkRoutes(routes) {
   ]
 }
 
-const manifestPath = resolve(process.argv[2] ?? '.next/prerender-manifest.json')
-const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-const problems = checkRoutes(Object.keys(manifest.routes ?? {}))
+function main() {
+  const manifestPath = resolve(process.argv[2] ?? '.next/prerender-manifest.json')
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  const problems = checkRoutes(Object.keys(manifest.routes ?? {}))
 
-if (problems.length > 0) {
-  for (const p of problems) console.error(`FAIL ${p}`)
-  process.exit(1)
+  if (problems.length > 0) {
+    for (const p of problems) console.error(`FAIL ${p}`)
+    process.exit(1)
+  }
+  console.log(`ok: ${REQUIRED_PAGES.length} pages prerendered; robots.txt and sitemap.xml are dynamic`)
 }
-console.log(`ok: ${REQUIRED_PAGES.length} pages prerendered; robots.txt and sitemap.xml are dynamic`)
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main()
