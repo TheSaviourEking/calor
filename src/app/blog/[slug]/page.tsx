@@ -76,6 +76,7 @@ async function getRelatedPosts(postId: string, categoryId: string | null): Promi
   const posts = await db.blogPost.findMany({
     where: {
       published: true,
+      publishedAt: { lte: new Date() },
       id: { not: postId },
       ...(categoryId ? { categoryId } : {}),
     },
@@ -98,7 +99,7 @@ async function getCategories(): Promise<BlogCategory[]> {
   const categories = await db.blogCategory.findMany({
     include: {
       _count: {
-        select: { posts: { where: { published: true } } },
+        select: { posts: { where: { published: true, publishedAt: { lte: new Date() } } } },
       },
     },
     orderBy: { name: 'asc' },

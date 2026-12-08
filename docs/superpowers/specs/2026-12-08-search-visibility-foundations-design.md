@@ -447,7 +447,7 @@ Ten pages and two section layouts are client components and cannot export metada
 Next may stream metadata into `<body>` for any user agent not on its "HTML-limited" list (`node_modules/next/dist/server/lib/streaming-metadata.js:24-31`). The list (`node_modules/next/dist/shared/lib/router/utils/html-bots.js`) has Bingbot, Applebot, the Facebook, X, LinkedIn, Slack, Discord and WhatsApp preview bots, but not GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, TelegramBot or Pinterest.
 
 Set `htmlLimitedBots` in `next.config.ts`. **It replaces the default list**, so the value is the default pattern copied verbatim from `html-bots.js`, plus:
-`GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|TelegramBot|Pinterest|Amzn-SearchBot|Meta-WebIndexer|Meta-ExternalFetcher|CCBot`. Googlebot runs JavaScript and does not need it.
+`GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|TelegramBot|Pinterest|Amzn-SearchBot|Meta-WebIndexer|Meta-ExternalFetcher|CCBot`. Googlebot is added too: it runs JavaScript, but on a cold request the metadata would otherwise stream into `<body>`, and the Kink & Fetish product and empty-category `noindex` rely on that metadata (final review, 2026-12-08).
 
 ## 9. Real 404s
 

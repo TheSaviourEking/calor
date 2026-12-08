@@ -212,6 +212,14 @@ describe('INDEX pages', () => {
     await expect(mod.generateMetadata({ params: Promise.resolve({ slug: 'later' }) })).rejects.toThrow()
     await expect(mod.default({ params: Promise.resolve({ slug: 'later' }) })).rejects.toThrow()
   })
+
+  it('/blog/[slug]: every published-post query (page, metadata, related links) also cuts off future dates', () => {
+    const src = readFileSync(join(APP, 'blog', '[slug]', 'page.tsx'), 'utf8')
+    const published = src.match(/published: true/g) ?? []
+    const cutoff = src.match(/publishedAt: \{ lte: new Date\(\) \}/g) ?? []
+    expect(published.length).toBeGreaterThanOrEqual(3)
+    expect(cutoff.length).toBe(published.length)
+  })
 })
 
 describe('product metadata', () => {
