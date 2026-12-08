@@ -2,7 +2,7 @@
 
 import { Toaster as Sonner, ToasterProps } from "sonner"
 
-// CALŌR is a light-mode-only app — no theme switching needed
+// calo. is a light-mode-only app — no theme switching needed
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner

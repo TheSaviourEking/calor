@@ -1,4 +1,12 @@
 import ClientWrapper from '@/components/layout/ClientWrapper'
+import { pageMetadata } from '@/lib/seo/metadata'
+
+export const metadata = pageMetadata({
+  path: '/legal/terms',
+  title: 'Terms of service',
+  description: 'The terms that apply when you use calo. and buy from us.',
+  card: 'full',
+})
 
 export default function TermsPage() {
   return (

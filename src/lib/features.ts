@@ -1,5 +1,5 @@
 /**
- * CALŌR Feature Flags
+ * calo. Feature Flags
  *
  * All flags are driven by environment variables so they can be toggled
  * in Vercel dashboard without a code deploy.

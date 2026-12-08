@@ -8,7 +8,7 @@ import { customerTicketListArgs } from '@/lib/support/customer-tickets'
 export const dynamic = 'force-dynamic'
 
 export const metadata = {
-  title: 'Support | calo.',
+  title: 'Support',
   description: 'Get help with your orders, products, and account',
 }
 

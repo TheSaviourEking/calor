@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import AdultConfirmInline from '@/components/age/AdultConfirmInline'
 import { format } from 'date-fns'
 import { 
   Gift, Check, Star, ChevronRight, Loader2, Package, 
@@ -44,6 +45,7 @@ export default function SubscriptionsClient() {
   const [subscribing, setSubscribing] = useState(false)
   const [showSuccess, setShowSuccess] = useState(false)
   const [managingBilling, setManagingBilling] = useState(false)
+  const [ageRequiredFor, setAgeRequiredFor] = useState<SubscriptionPlan | null>(null)
 
   useEffect(() => {
     fetchPlans()
@@ -108,6 +110,10 @@ export default function SubscriptionsClient() {
       })
       
       const data = await res.json()
+      if (res.status === 403 && data.code === 'AGE_CONFIRMATION_REQUIRED') {
+        setAgeRequiredFor(plan)
+        return
+      }
       if (data.checkoutUrl) {
         window.location.href = data.checkoutUrl
       }
@@ -349,6 +355,19 @@ export default function SubscriptionsClient() {
                       </div>
                     ))}
                   </div>
+
+                  {ageRequiredFor?.id === plan.id && (
+                    <div className="mb-4">
+                      <AdultConfirmInline
+                        message="calo. is for adults. Confirm to subscribe."
+                        onConfirmed={() => {
+                          const target = ageRequiredFor
+                          setAgeRequiredFor(null)
+                          if (target) handleSubscribe(target)
+                        }}
+                      />
+                    </div>
+                  )}
 
                   <button 
                     className={`w-full py-3 font-body text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-2 ${

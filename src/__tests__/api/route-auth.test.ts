@@ -26,7 +26,8 @@ const { db, getSession } = vi.hoisted(() => {
 vi.mock('@/lib/db', () => ({ db }))
 vi.mock('@/lib/auth/session', () => ({ getSession, verifyToken: vi.fn(async () => null) }))
 vi.mock('next/headers', () => ({
-  cookies: async () => ({ get: () => undefined }),
+  // The age confirmation is the first check on the payment routes; these tests are about authorization
+  cookies: async () => ({ get: (name: string) => (name === 'calor_age_verified' ? { name, value: '1' } : undefined) }),
   headers: async () => new Headers(),
 }))
 vi.mock('@/lib/config', () => ({
@@ -251,6 +252,8 @@ const PUBLIC_HANDLERS: string[] = [
 
   // Anonymous storefront writes that do not touch customer or money data
   'POST /api/newsletter', 'POST /api/quiz/submit', 'POST /api/chatbot/feedback',
+  // Sets the visitor's own age-confirmation cookie
+  'POST /api/age-confirmation',
   // Anonymous gift notice: rate limited and only sent for a matching gift order
   'POST /api/anonymous-gift',
   // Chatbot history: keyed by the widget's random conversation id

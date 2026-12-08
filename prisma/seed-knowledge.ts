@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client'
+import { STATEMENT_DESCRIPTOR, shipFromName } from '../src/lib/discretion'
 
 const prisma = new PrismaClient()
 
@@ -8,7 +9,7 @@ const knowledgeEntries = [
     // ==========================================
     {
         question: 'What are your shipping options?',
-        answer: 'We offer several shipping options:\n\n📦 **Standard Shipping** (5–7 business days) — Free on orders over $50\n⚡ **Express Shipping** (2–3 business days) — $9.99\n🚀 **Overnight Shipping** (next business day) — $19.99\n\nAll orders are shipped within 24 hours on business days and include tracking.',
+        answer: 'Shipping is one flat rate:\n\n📦 **Standard Shipping** — $12, free on orders of $75 or more\n\nDelivery is usually 5 business days. All orders are shipped within 24 hours on business days and include tracking.',
         category: 'shipping',
         keywords: 'shipping,delivery,ship,how long,delivery time,cost,free shipping,standard,express,overnight',
         intent: 'shipping_info',
@@ -22,7 +23,7 @@ const knowledgeEntries = [
     },
     {
         question: 'Is your packaging discreet?',
-        answer: '100% discreet, always. 🔒\n\n• **Plain, unmarked box** — no logos, product names, or branding\n• **No product descriptions** on the exterior or customs forms\n• **Return address** shows "CALOR LLC" only\n• **Billing statement** shows "CALOR LLC"\n\nYour privacy is our highest priority.',
+        answer: `100% discreet, always. 🔒\n\n• **Plain, unmarked box** — no logos, product names, or branding\n• **No product descriptions** on the exterior or customs forms\n• **Return address** shows "${shipFromName()}" only\n• **Billing statement** shows "${STATEMENT_DESCRIPTOR}"\n\nYour privacy is our highest priority.`,
         category: 'shipping',
         keywords: 'discreet,packaging,plain box,unmarked,privacy,private,confidential,discrete',
         intent: 'privacy_security',
@@ -40,7 +41,7 @@ const knowledgeEntries = [
     // ==========================================
     {
         question: 'What is your return policy?',
-        answer: 'We want you to be completely satisfied! Our return policy:\n\n✅ **30-day return window** from delivery date\n✅ **Free returns** on orders over $50\n📦 Items must be **unused** and in **original sealed packaging**\n⚡ Refunds processed within **3–5 business days**\n\nFor hygiene reasons, opened intimate items cannot be returned but may be eligible for exchange if defective.',
+        answer: 'We want you to be completely satisfied! Our return policy:\n\n✅ **30 days** to return unopened products\n📦 We send a **prepaid label** for faulty or wrong items; otherwise you pay return postage\n⚡ Refunds arrive within **5–7 business days** of us receiving the return\n\nFor hygiene reasons, opened products cannot be returned. Full details: /legal/returns',
         category: 'returns',
         keywords: 'return,refund,exchange,send back,money back,return policy,30 day',
         intent: 'returns',
@@ -65,14 +66,14 @@ const knowledgeEntries = [
     // ==========================================
     {
         question: 'What payment methods do you accept?',
-        answer: 'We accept several secure payment methods:\n\n💳 **Credit/Debit Cards** — Visa, Mastercard, American Express\n🅿️ **PayPal** — Pay with your balance or linked accounts\n₿ **Cryptocurrency** — Bitcoin, Ethereum via Coinbase Commerce\n🎁 **Gift Cards** — CALŌR gift cards accepted at checkout\n🏷️ **Promo Codes** — Enter at checkout in the discount field\n\nAll transactions are encrypted with 256-bit SSL.',
+        answer: 'We accept several secure payment methods:\n\n💳 **Credit/Debit Cards** — Visa, Mastercard, American Express\n🅿️ **PayPal** — Pay with your balance or linked accounts\n₿ **Cryptocurrency** — Bitcoin, Ethereum via Coinbase Commerce\n🎁 **Gift Cards** — calo. gift cards accepted at checkout\n🏷️ **Promo Codes** — Enter at checkout in the discount field\n\nAll transactions are encrypted with 256-bit SSL.',
         category: 'payment',
         keywords: 'payment,pay,credit card,debit,paypal,crypto,bitcoin,gift card,promo code,coupon,discount',
         intent: 'payment_help',
     },
     {
         question: 'What shows on my billing statement?',
-        answer: 'Your billing statement will show **"CALOR LLC"** — nothing that reveals the nature of your purchase. We take billing discretion very seriously.\n\nFor PayPal transactions, the charge shows as "CALOR LLC" as well. Crypto transactions will show the exchange service used.',
+        answer: `Your billing statement will show **"${STATEMENT_DESCRIPTOR}"** — nothing that reveals the nature of your purchase. We take billing discretion very seriously.\n\nFor PayPal transactions, the charge shows as "${STATEMENT_DESCRIPTOR}" as well. Crypto transactions will show the exchange service used.`,
         category: 'payment',
         keywords: 'billing,statement,credit card statement,charge,shows,description,discreet billing',
         intent: 'privacy_security',
@@ -115,7 +116,7 @@ const knowledgeEntries = [
     },
     {
         question: 'Do your products have a warranty?',
-        answer: 'Yes! All CALŌR products include:\n\n🛡️ **1-year manufacturer warranty** on all electronic products\n✨ **Quality guarantee** — Defective items replaced free of charge\n🔧 **Free troubleshooting** — Our support team can help with any issues\n\nTo make a warranty claim, contact us with your order number and a description of the issue.',
+        answer: 'Yes! All calo. products include:\n\n🛡️ **1-year manufacturer warranty** on all electronic products\n✨ **Quality guarantee** — Defective items replaced free of charge\n🔧 **Free troubleshooting** — Our support team can help with any issues\n\nTo make a warranty claim, contact us with your order number and a description of the issue.',
         category: 'product_care',
         keywords: 'warranty,guarantee,defective,broken,not working,replaced,repair',
         intent: 'warranty_care',
@@ -164,10 +165,10 @@ const knowledgeEntries = [
     // GENERAL / ABOUT
     // ==========================================
     {
-        question: 'What is CALŌR?',
-        answer: 'CALŌR is a premium intimate wellness destination. We curate the finest products for intimacy, pleasure, and self-care — from personal massagers and luxury accessories to wellness supplements and educational content.\n\nOur mission: elevate intimate wellness with premium quality, absolute privacy, and expert guidance. Every product is body-safe, ethically sourced, and delivered in 100% discreet packaging.',
+        question: 'What is calo.?',
+        answer: 'calo. is a premium intimate wellness destination. We curate the finest products for intimacy, pleasure, and self-care — from personal massagers and luxury accessories to wellness supplements and educational content.\n\nOur mission: elevate intimate wellness with premium quality, absolute privacy, and expert guidance. Every product is body-safe, ethically sourced, and delivered in 100% discreet packaging.',
         category: 'general',
-        keywords: 'what is calor,about calor,who are you,what do you sell,about us,company',
+        keywords: 'what is calo,about calo,what is calor,about calor,who are you,what do you sell,about us,company',
         intent: 'general',
     },
     {
@@ -186,7 +187,7 @@ const knowledgeEntries = [
     },
     {
         question: 'Are your products age-restricted?',
-        answer: 'Yes, you must be 18 or older to purchase from CALŌR. We verify age during account creation and checkout.\n\nRestricted products are gated behind an age verification prompt for added compliance.',
+        answer: 'Yes, you must be 18 or older to purchase from calo. We ask you to confirm you are an adult.',
         category: 'general',
         keywords: 'age,18,restricted,adult,age verification,minor',
         intent: 'general',

@@ -2,6 +2,7 @@ import { db } from '@/lib/db'
 import ClientWrapper from '@/components/layout/ClientWrapper'
 import { Package, Truck, CheckCircle, MapPin } from 'lucide-react'
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import { getSession } from '@/lib/auth/session'
 import { getOrderView } from '@/lib/orders/order-view'
 import { packagingNotice } from '@/lib/discretion'
@@ -24,20 +25,7 @@ export default async function OrderTrackingPage({ params }: PageProps) {
   const { reference } = await params
   const order = await getOrderView(reference, await getViewer())
 
-  if (!order) {
-    return (
-      <ClientWrapper>
-        <div className="min-h-screen pt-20 flex items-center justify-center">
-          <div className="text-center">
-            <h1 className="font-display text-charcoal text-2xl mb-4">Order not found</h1>
-            <Link href="/account/orders" className="font-body text-terracotta hover:underline">
-              View all orders
-            </Link>
-          </div>
-        </div>
-      </ClientWrapper>
-    )
-  }
+  if (!order) notFound()
 
   const statusSteps = [
     { key: 'PENDING', label: 'Order Placed', icon: Package },

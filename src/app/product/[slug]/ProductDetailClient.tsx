@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { visibleBadge } from "@/lib/badges";
+import { isPurchasable } from "@/lib/catalog/availability";
 import {
   Heart,
   Minus,
@@ -253,9 +255,8 @@ export default function ProductDetailClient({
 
   const isInWishlistState = isInWishlist(product.id);
   const price = selectedVariant?.price || 0;
-  const isOutOfStock =
-    product.inventoryCount === 0 ||
-    (selectedVariant && selectedVariant.stock === 0);
+  // The same rule as the structured data and checkout: digital is always available.
+  const isOutOfStock = !isPurchasable(product, selectedVariant);
 
   // Combine images and featured video for gallery
   const mediaItems = [
@@ -405,18 +406,6 @@ export default function ProductDetailClient({
     "editors-pick": "bg-gold text-charcoal",
   };
 
-  // Estimated delivery date
-  const getDeliveryEstimate = () => {
-    const days = product.estimatedDeliveryDays || 5;
-    const date = new Date();
-    date.setDate(date.getDate() + days);
-    return date.toLocaleDateString("en-US", {
-      weekday: "long",
-      month: "short",
-      day: "numeric",
-    });
-  };
-
   return (
     <div className="min-h-screen pt-20">
       <div className="max-w-7xl mx-auto px-6 lg:px-8 py-12">
@@ -451,7 +440,7 @@ export default function ProductDetailClient({
           <div>
             {/* Main Media */}
             <div className="aspect-square bg-gradient-to-br from-cream to-sand mb-4 relative overflow-hidden">
-              {product.badge && (
+              {product.badge && visibleBadge(product.badge) && (
                 <span
                   className={`absolute top-4 left-4 z-10 px-3 py-1 text-xs font-body uppercase tracking-wider ${badgeStyles[product.badge] || "bg-charcoal text-warm-white"}`}
                 >
@@ -688,7 +677,7 @@ export default function ProductDetailClient({
                   <p className="font-body text-warm-gray text-sm">
                     {product.isDigital
                       ? "Immediate access"
-                      : `Arrives by ${getDeliveryEstimate()}`}
+                      : `Usually delivered in ${product.estimatedDeliveryDays || 5} business days`}
                   </p>
                 </div>
               </div>
@@ -1061,7 +1050,7 @@ export default function ProductDetailClient({
                     </p>
                     <p className="font-body text-warm-gray text-sm">
                       Free standard shipping on orders over $75. Delivered in{" "}
-                      {product.estimatedDeliveryDays || "2-5"} business days in
+                      {product.estimatedDeliveryDays || 5} business days in
                       plain, unmarked packaging by default.
                     </p>
                   </div>

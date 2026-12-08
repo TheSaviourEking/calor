@@ -2,8 +2,16 @@ import { db } from '@/lib/db'
 import ClientWrapper from '@/components/layout/ClientWrapper'
 import ShopClient from './ShopClient'
 import { serialise } from '@/lib/serialise'
+import { pageMetadata } from '@/lib/seo/metadata'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = pageMetadata({
+  path: '/shop',
+  title: 'Shop',
+  description: 'Everything calo. carries, in one place. Sent in plain packaging.',
+  card: 'full',
+})
 
 export const revalidate = 3600 // Revalidate every hour
 

@@ -44,7 +44,7 @@ export default function MembersPage() {
             className="font-display text-cream mb-6"
             style={{ fontSize: 'clamp(2.5rem, 5vw, 4rem)', fontWeight: 300 }}
           >
-            CALOR Members
+            calo. members
           </h1>
           <p className="font-body text-warm-gray text-lg mb-8 max-w-xl mx-auto">
             A premium membership for those who want more. Exclusive content, early access to new products, and members-only pricing.

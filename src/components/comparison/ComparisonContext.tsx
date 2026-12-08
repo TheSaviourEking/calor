@@ -72,7 +72,7 @@ export function ComparisonProvider({ children }: { children: React.ReactNode }) 
 
       {/* Comparison Bar */}
       {products.length > 0 && !showComparison && (
-        <div className="fixed bottom-0 left-0 right-0 bg-charcoal text-cream z-40 shadow-lg">
+        <div className="fixed bottom-[var(--age-line-offset)] left-0 right-0 bg-charcoal text-cream z-40 shadow-lg">
           <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <Scale className="w-5 h-5 text-terracotta" />

@@ -8,6 +8,8 @@ import {
 } from 'lucide-react'
 import { nanoid } from 'nanoid'
 import Link from 'next/link'
+import { useAdultConfirmed } from '@/lib/age/client'
+import AdultConfirmInline from '@/components/age/AdultConfirmInline'
 
 interface Message {
   id: string
@@ -68,8 +70,11 @@ export default function ChatbotWidget() {
   const [hasNewMessage, setHasNewMessage] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const adult = useAdultConfirmed()
 
+  // The session id is created when the widget is first opened, and only after the age answer.
   useEffect(() => {
+    if (!isOpen || !adult || sessionId) return
     const storedSession = localStorage.getItem('chatbot_session')
     if (storedSession) {
       setSessionId(storedSession)
@@ -78,7 +83,7 @@ export default function ChatbotWidget() {
       setSessionId(newSession)
       localStorage.setItem('chatbot_session', newSession)
     }
-  }, [])
+  }, [isOpen, adult, sessionId])
 
   // Fetch conversation when opening the widget
   useEffect(() => {
@@ -259,7 +264,7 @@ export default function ChatbotWidget() {
     return (
       <button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 w-14 h-14 bg-terracotta text-cream flex items-center justify-center shadow-lg hover:bg-terracotta-light transition-all duration-300 z-50 group hover:scale-105 active:scale-95"
+        className="fixed bottom-[calc(1.5rem+var(--age-line-offset))] right-6 w-14 h-14 bg-terracotta text-cream flex items-center justify-center shadow-lg hover:bg-terracotta-light transition-all duration-300 z-50 group hover:scale-105 active:scale-95"
         aria-label="Open chat"
         style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
       >
@@ -273,7 +278,7 @@ export default function ChatbotWidget() {
 
   return (
     <div
-      className="fixed bottom-6 right-6 w-[400px] max-w-[calc(100vw-48px)] bg-warm-white border border-sand shadow-xl z-50 flex flex-col max-h-[80vh]"
+      className="fixed bottom-[calc(1.5rem+var(--age-line-offset))] right-6 w-[400px] max-w-[calc(100vw-48px)] bg-warm-white border border-sand shadow-xl z-50 flex flex-col max-h-[80vh]"
       style={{
         animation: 'chatOpen 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94) both',
       }}
@@ -317,119 +322,127 @@ export default function ChatbotWidget() {
         </button>
       </div>
 
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-[320px]">
-        {messages.map((message) => (
-          <div
-            key={message.id}
-            className={`flex ${message.senderType === 'user' ? 'justify-end' : 'justify-start'} animate-slide-in-up`}
-            style={{ animationDuration: '0.3s' }}
-          >
-            <div className={`max-w-[85%] ${message.senderType === 'user' ? 'order-2' : ''}`}>
-              <div
-                className={`p-3.5 font-body text-sm leading-relaxed ${
-                  message.senderType === 'user'
-                    ? 'bg-charcoal text-cream'
-                    : 'bg-cream text-charcoal border border-sand'
-                }`}
-              >
-                {message.content.split('\n').map((line, i) => (
-                  <p key={i} className={i > 0 ? 'mt-1.5' : ''}>
-                    {line ? renderMarkdown(line) : '\u00A0'}
-                  </p>
+      {!adult ? (
+        <div className="p-4">
+          <AdultConfirmInline message="calo. is for adults. Confirm to start a chat." />
+        </div>
+      ) : (
+        <>
+        {/* Messages */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-[320px]">
+          {messages.map((message) => (
+            <div
+              key={message.id}
+              className={`flex ${message.senderType === 'user' ? 'justify-end' : 'justify-start'} animate-slide-in-up`}
+              style={{ animationDuration: '0.3s' }}
+            >
+              <div className={`max-w-[85%] ${message.senderType === 'user' ? 'order-2' : ''}`}>
+                <div
+                  className={`p-3.5 font-body text-sm leading-relaxed ${
+                    message.senderType === 'user'
+                      ? 'bg-charcoal text-cream'
+                      : 'bg-cream text-charcoal border border-sand'
+                  }`}
+                >
+                  {message.content.split('\n').map((line, i) => (
+                    <p key={i} className={i > 0 ? 'mt-1.5' : ''}>
+                      {line ? renderMarkdown(line) : '\u00A0'}
+                    </p>
+                  ))}
+                </div>
+                <div className={`text-[10px] text-warm-gray/70 mt-1 font-body ${message.senderType === 'user' ? 'text-right' : ''}`}>
+                  {formatTime(message.createdAt)}
+                </div>
+
+                {/* Suggested Actions */}
+                {message.suggestedActions && message.suggestedActions.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {message.suggestedActions.map((actionId, i) => {
+                      const config = ACTION_CONFIG[actionId]
+                      const Icon = config?.icon || ChevronRight
+                      return (
+                        <button
+                          key={i}
+                          onClick={() => handleActionClick(actionId)}
+                          className="inline-flex items-center gap-1.5 text-xs font-body px-3 py-1.5 border border-sand text-warm-gray hover:border-terracotta hover:text-terracotta hover:bg-terracotta/5 transition-all duration-200 group"
+                        >
+                          <Icon className="w-3 h-3" />
+                          {config?.label || actionId.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                          {config?.href && <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+
+          {/* Typing indicator */}
+          {isTyping && (
+            <div className="flex justify-start animate-slide-in-up" style={{ animationDuration: '0.2s' }}>
+              <div className="bg-cream border border-sand p-3.5 flex items-center gap-1.5">
+                <span className="w-2 h-2 bg-warm-gray/50 animate-bounce" style={{ animationDelay: '0ms', animationDuration: '0.8s' }} />
+                <span className="w-2 h-2 bg-warm-gray/50 animate-bounce" style={{ animationDelay: '150ms', animationDuration: '0.8s' }} />
+                <span className="w-2 h-2 bg-warm-gray/50 animate-bounce" style={{ animationDelay: '300ms', animationDuration: '0.8s' }} />
+              </div>
+            </div>
+          )}
+
+          {/* Quick Actions (shown when conversation is fresh) */}
+          {isConversationEmpty && !loading && (
+            <div className="space-y-2 pt-2">
+              <p className="text-[10px] font-body text-warm-gray uppercase tracking-widest">Quick Actions</p>
+              <div className="grid grid-cols-2 gap-2">
+                {QUICK_ACTIONS.map((action) => (
+                  <button
+                    key={action.id}
+                    onClick={() => handleQuickAction(action.id)}
+                    className="flex items-center gap-2 p-3 bg-cream border border-sand hover:border-terracotta hover:bg-terracotta/5 transition-all duration-200 text-left group"
+                  >
+                    <div className="w-7 h-7 bg-sand/50 flex items-center justify-center flex-shrink-0 group-hover:bg-terracotta/10 transition-colors">
+                      <action.icon className="w-3.5 h-3.5 text-warm-gray group-hover:text-terracotta transition-colors" />
+                    </div>
+                    <span className="text-xs font-body text-charcoal leading-tight">{action.label}</span>
+                  </button>
                 ))}
               </div>
-              <div className={`text-[10px] text-warm-gray/70 mt-1 font-body ${message.senderType === 'user' ? 'text-right' : ''}`}>
-                {formatTime(message.createdAt)}
-              </div>
-
-              {/* Suggested Actions */}
-              {message.suggestedActions && message.suggestedActions.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {message.suggestedActions.map((actionId, i) => {
-                    const config = ACTION_CONFIG[actionId]
-                    const Icon = config?.icon || ChevronRight
-                    return (
-                      <button
-                        key={i}
-                        onClick={() => handleActionClick(actionId)}
-                        className="inline-flex items-center gap-1.5 text-xs font-body px-3 py-1.5 border border-sand text-warm-gray hover:border-terracotta hover:text-terracotta hover:bg-terracotta/5 transition-all duration-200 group"
-                      >
-                        <Icon className="w-3 h-3" />
-                        {config?.label || actionId.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                        {config?.href && <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />}
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
             </div>
-          </div>
-        ))}
+          )}
 
-        {/* Typing indicator */}
-        {isTyping && (
-          <div className="flex justify-start animate-slide-in-up" style={{ animationDuration: '0.2s' }}>
-            <div className="bg-cream border border-sand p-3.5 flex items-center gap-1.5">
-              <span className="w-2 h-2 bg-warm-gray/50 animate-bounce" style={{ animationDelay: '0ms', animationDuration: '0.8s' }} />
-              <span className="w-2 h-2 bg-warm-gray/50 animate-bounce" style={{ animationDelay: '150ms', animationDuration: '0.8s' }} />
-              <span className="w-2 h-2 bg-warm-gray/50 animate-bounce" style={{ animationDelay: '300ms', animationDuration: '0.8s' }} />
-            </div>
-          </div>
-        )}
+          <div ref={messagesEndRef} />
+        </div>
 
-        {/* Quick Actions (shown when conversation is fresh) */}
-        {isConversationEmpty && !loading && (
-          <div className="space-y-2 pt-2">
-            <p className="text-[10px] font-body text-warm-gray uppercase tracking-widest">Quick Actions</p>
-            <div className="grid grid-cols-2 gap-2">
-              {QUICK_ACTIONS.map((action) => (
-                <button
-                  key={action.id}
-                  onClick={() => handleQuickAction(action.id)}
-                  className="flex items-center gap-2 p-3 bg-cream border border-sand hover:border-terracotta hover:bg-terracotta/5 transition-all duration-200 text-left group"
-                >
-                  <div className="w-7 h-7 bg-sand/50 flex items-center justify-center flex-shrink-0 group-hover:bg-terracotta/10 transition-colors">
-                    <action.icon className="w-3.5 h-3.5 text-warm-gray group-hover:text-terracotta transition-colors" />
-                  </div>
-                  <span className="text-xs font-body text-charcoal leading-tight">{action.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div ref={messagesEndRef} />
-      </div>
-
-      {/* Input */}
-      <div className="p-3 border-t border-sand bg-cream/50">
-        <form
-          onSubmit={(e) => { e.preventDefault(); sendMessage() }}
-          className="flex gap-2"
-        >
-          <input
-            ref={inputRef}
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask me anything..."
-            className="flex-1 px-4 py-2.5 bg-warm-white border border-sand font-body text-sm text-charcoal placeholder:text-warm-gray/60 focus:outline-none focus:border-terracotta/50 transition-colors duration-300"
-            disabled={loading}
-          />
-          <button
-            type="submit"
-            disabled={!input.trim() || loading}
-            className="w-10 h-10 bg-terracotta text-cream flex items-center justify-center hover:bg-terracotta-light disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 active:scale-95"
+        {/* Input */}
+        <div className="p-3 border-t border-sand bg-cream/50">
+          <form
+            onSubmit={(e) => { e.preventDefault(); sendMessage() }}
+            className="flex gap-2"
           >
-            <Send className="w-4 h-4" />
-          </button>
-        </form>
-        <p className="text-[9px] font-body text-warm-gray/50 mt-1.5 text-center">
-          Powered by calo. AI ·{' '}
-          <Link href="/legal/privacy" className="hover:text-terracotta transition-colors">Privacy</Link>
-        </p>
-      </div>
+            <input
+              ref={inputRef}
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Ask me anything..."
+              className="flex-1 px-4 py-2.5 bg-warm-white border border-sand font-body text-sm text-charcoal placeholder:text-warm-gray/60 focus:outline-none focus:border-terracotta/50 transition-colors duration-300"
+              disabled={loading}
+            />
+            <button
+              type="submit"
+              disabled={!input.trim() || loading}
+              className="w-10 h-10 bg-terracotta text-cream flex items-center justify-center hover:bg-terracotta-light disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 active:scale-95"
+            >
+              <Send className="w-4 h-4" />
+            </button>
+          </form>
+          <p className="text-[9px] font-body text-warm-gray/50 mt-1.5 text-center">
+            Powered by calo. AI ·{' '}
+            <Link href="/legal/privacy" className="hover:text-terracotta transition-colors">Privacy</Link>
+          </p>
+        </div>
+        </>
+      )}
     </div>
   )
 }

@@ -304,12 +304,6 @@ export default function SearchPage({ initialQuery = '', onProductClick }: Search
               </p>
               <div className="flex flex-wrap justify-center gap-2 mt-6">
                 <button
-                  onClick={() => handleSearch('bestseller', false)}
-                  className="px-4 py-2 bg-sand/50 font-body text-charcoal text-sm hover:bg-sand"
-                >
-                  Bestsellers
-                </button>
-                <button
                   onClick={() => handleSearch('new arrival', false)}
                   className="px-4 py-2 bg-sand/50 font-body text-charcoal text-sm hover:bg-sand"
                 >

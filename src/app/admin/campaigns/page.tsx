@@ -3,7 +3,7 @@ import ClientWrapper from '@/components/layout/ClientWrapper'
 import CampaignsClient from './CampaignsClient'
 
 export const metadata: Metadata = {
-  title: 'Email Campaigns | calo. Admin',
+  title: 'Email Campaigns',
   description: 'Manage email marketing campaigns'
 }
 

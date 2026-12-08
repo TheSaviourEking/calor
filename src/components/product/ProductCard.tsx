@@ -1,5 +1,6 @@
 'use client'
 
+import { visibleBadge } from '@/lib/badges'
 import { useState, useRef, memo } from 'react'
 import { Heart, Scale, Video, X, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -164,7 +165,7 @@ const ProductCard = memo(function ProductCard({ product }: ProductCardProps) {
 
         {/* Badges Stack (Top Left) */}
         <div className="absolute top-3 left-3 flex flex-col gap-2 z-20 pointer-events-none">
-          {product.badge && (
+          {product.badge && visibleBadge(product.badge) && (
             <span className={`px-3 py-1 text-[0.6rem] font-body uppercase tracking-[0.2em] ${badgeStyles[product.badge.toLowerCase()] || 'bg-charcoal text-warm-white'}`}>
               {product.badge}
             </span>

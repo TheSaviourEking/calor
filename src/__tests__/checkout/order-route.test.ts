@@ -28,6 +28,9 @@ const { db, tx, getSession, sendOrderConfirmationFor } = vi.hoisted(() => {
   return { db, tx, getSession: vi.fn(), sendOrderConfirmationFor: vi.fn() }
 })
 
+vi.mock('next/headers', () => ({
+  cookies: async () => ({ get: (name: string) => (name === 'calor_age_verified' ? { name, value: '1' } : undefined) }),
+}))
 vi.mock('@/lib/db', () => ({ db }))
 vi.mock('@/lib/auth', () => ({ getSession }))
 vi.mock('@/lib/orders/lifecycle', () => ({ sendOrderConfirmationFor }))

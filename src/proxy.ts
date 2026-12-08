@@ -1,20 +1,49 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { isSwitchedOff, SWITCHED_OFF_REWRITE } from "@/lib/switched-off";
+import { isIndexable } from "@/lib/seo/site";
+import { robotsHeaderFor } from "@/lib/seo/route-policy";
+import { safeInternalPath } from "@/lib/safe-redirect";
 
 // Only sub-pages like "/account/orders", "/account/settings" etc. are protected.
 const PROTECTED_ROUTES = ["/account/", "/admin", "/host", "/checkout"];
 
-// The proxy skips built assets and the files in public/. The image resizer (/_next/image)
-// fetches the original file from the app itself without the visitor's age cookie, so an
-// age-gated public/ file reaches it as a redirect and every resized image fails.
+const AGE_GATE_PATH = "/age-gate";
+
+// The proxy skips built assets and the files in public/ (spec 5.3: they get no
+// X-Robots-Tag from here, accepted). The image resizer (/_next/image) fetches the original
+// file from the app itself, so keeping public/ out of the proxy keeps that fetch plain.
 export const config = {
   matcher: [
     "/((?!_next/static|_next/image|images/|favicon\\.ico|robots\\.txt|site\\.webmanifest|apple-touch-icon\\.png|android-chrome-|favicon-).*)",
   ],
 };
 
+/**
+ * Where an old /age-gate link should land (spec 4.7): its callbackUrl or returnTo when that
+ * is a path on this site, otherwise home. A target that is the gate itself also goes home.
+ */
+function ageGateTarget(request: NextRequest): URL {
+  const params = request.nextUrl.searchParams;
+  const target = new URL(
+    safeInternalPath(params.get("callbackUrl") ?? params.get("returnTo")),
+    request.url
+  );
+  return target.pathname === AGE_GATE_PATH ? new URL("/", request.url) : target;
+}
+
+// Every response the proxy produces carries the route's X-Robots-Tag (spec 5.3).
 export function proxy(request: NextRequest) {
+  const robots = robotsHeaderFor(
+    request.nextUrl.pathname,
+    isIndexable(request.headers.get("host"))
+  );
+  const res = respond(request);
+  if (robots) res.headers.set("X-Robots-Tag", robots);
+  return res;
+}
+
+function respond(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl;
   const response = NextResponse.next();
 
@@ -30,9 +59,9 @@ export function proxy(request: NextRequest) {
     );
   }
 
-  // Switched-off features (src/lib/switched-off.ts) answer 404 before the age gate and the
-  // login redirect, so visitors get "not found" rather than a sign-in prompt. (The 404 is
-  // still recognisable as a switched-off path; that is fine, nothing behind it runs.)
+  // Switched-off features (src/lib/switched-off.ts) answer 404 before the login redirect,
+  // so visitors get "not found" rather than a sign-in prompt. (The 404 is still
+  // recognisable as a switched-off path; that is fine, nothing behind it runs.)
   if (isSwitchedOff(pathname)) {
     if (pathname.toLowerCase().startsWith("/api/")) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -42,8 +71,8 @@ export function proxy(request: NextRequest) {
     });
   }
   // A request for the rewrite target itself (seen with the standalone server after a
-  // rewrite) must not go to the age gate or the login: no route exists there, so let it
-  // render the 404 page. Folders starting with "_" are private, so no real page can match.
+  // rewrite) must not go to the login: no route exists there, so let it render the 404
+  // page. Folders starting with "_" are private, so no real page can match.
   if (pathname === SWITCHED_OFF_REWRITE) {
     return response;
   }
@@ -73,23 +102,13 @@ export function proxy(request: NextRequest) {
     return response;
   }
 
-  // Age gate verification
-  const isVerified = request.cookies.has("calor_age_verified");
-  const isAgeGatePage = pathname === "/age-gate";
-
-  if (!isVerified && !isAgeGatePage) {
-    const searchParams = new URLSearchParams();
-    searchParams.set("callbackUrl", pathname + request.nextUrl.search);
-    return NextResponse.redirect(
-      new URL(`/age-gate?${searchParams.toString()}`, request.url)
-    );
+  // The age wall is gone (pages are readable; the age line asks instead). Old gate links,
+  // with or without the age cookie, go permanently to the page they were for.
+  if (pathname === AGE_GATE_PATH) {
+    return NextResponse.redirect(ageGateTarget(request), 308);
   }
 
-  if (isVerified && isAgeGatePage) {
-    return NextResponse.redirect(new URL("/", request.url));
-  }
-
-  // Auth redirect for protected routes — send to /account (login form), not age-gate
+  // Auth redirect for protected routes — send to /account (login form)
   const isProtectedRoute = PROTECTED_ROUTES.some((route) => pathname.startsWith(route));
   if (isProtectedRoute) {
     const sessionCookie = request.cookies.get("calor_session");

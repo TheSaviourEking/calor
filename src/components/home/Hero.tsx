@@ -86,12 +86,6 @@ export default function Hero() {
           >
             Explore Collection
           </Link>
-          <Link
-            href="/gifts"
-            className="border border-charcoal text-center text-charcoal px-8 py-4 font-body font-medium text-sm tracking-wider uppercase transition-all duration-300 hover:bg-charcoal hover:text-cream"
-          >
-            Shop Gift Sets
-          </Link>
         </div>
       </div>
 

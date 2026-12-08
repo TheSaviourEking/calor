@@ -126,19 +126,12 @@ const featureCategories = [
       {
         icon: Package,
         title: 'Seamless Care',
-        description: 'A dedicated portal for hassle-free returns and ongoing support.',
+        description: 'A dedicated portal for returns and ongoing support.',
         link: '/returns',
         badge: 'Support'
       }
     ]
   }
-]
-
-const stats = [
-  { label: 'Curated Products', value: '500+' },
-  { label: 'Intuitive Features', value: '90+' },
-  { label: 'Trusted Community', value: '10K+' },
-  { label: 'Global Reach', value: '50+' },
 ]
 
 export default function FeaturesClient() {
@@ -178,24 +171,6 @@ export default function FeaturesClient() {
             </div>
           </div>
         </section>
-
-        {/* Stats Strip */}
-        <div className="border-y border-sand bg-warm-white/30 py-12">
-          <div className="max-w-6xl mx-auto px-6">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-12">
-              {stats.map((stat) => (
-                <div key={stat.label} className="text-center md:text-left">
-                  <p className="font-display text-charcoal text-3xl mb-1" style={{ fontWeight: 300 }}>
-                    {stat.value}
-                  </p>
-                  <span className="font-body text-warm-gray text-[10px] uppercase tracking-[0.2em]">
-                    {stat.label}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
 
         {/* Feature Categories */}
         <div className="max-w-6xl mx-auto px-6 py-24 lg:py-32">

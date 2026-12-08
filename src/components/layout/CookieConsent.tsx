@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useAdultConfirmed } from '@/lib/age/client'
 
 interface ConsentState {
   essential: boolean
@@ -9,8 +10,11 @@ interface ConsentState {
 
 export default function CookieConsent() {
   const [show, setShow] = useState(false)
+  const adult = useAdultConfirmed()
 
+  // Waits for the age line to be answered, so the two bars never stack.
   useEffect(() => {
+    if (!adult) return
     const consent = document.cookie
       .split('; ')
       .find(row => row.startsWith('calor_consent='))
@@ -19,7 +23,7 @@ export default function CookieConsent() {
       const timer = setTimeout(() => setShow(true), 1000)
       return () => clearTimeout(timer)
     }
-  }, [])
+  }, [adult])
 
   function acceptAll() {
     saveConsent({ essential: true, analytics: true })
@@ -43,8 +47,7 @@ export default function CookieConsent() {
       <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-start md:items-center gap-4">
         <div className="flex-1">
           <p className="font-body text-cream text-sm leading-relaxed">
-            We use essential cookies for site functionality and age verification.
-            Optional cookies help us improve your experience.{' '}
+            We use essential cookies for site functionality and to remember that you confirmed you're an adult.{' '}
             <a href="/legal/privacy" className="text-terracotta hover:underline">
               Privacy Policy
             </a>

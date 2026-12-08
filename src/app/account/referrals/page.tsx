@@ -7,7 +7,7 @@ import { serialise } from '@/lib/serialise'
 export const dynamic = 'force-dynamic'
 
 export const metadata = {
-  title: 'Referrals | calo.',
+  title: 'Referrals',
   description: 'Share calo. with friends and earn rewards',
 }
 

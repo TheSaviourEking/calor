@@ -11,7 +11,7 @@ interface SearchSectionProps {
 export default function SearchSection({ onSearchTrigger }: SearchSectionProps) {
   const [query, setQuery] = useState('')
 
-  const popularSearches = ['bestseller', 'new arrival', 'sale', 'waterproof', 'rechargeable']
+  const popularSearches = ['new arrival', 'sale', 'waterproof', 'rechargeable']
   
   const handleSearch = (searchQuery: string) => {
     if (searchQuery.trim()) {
