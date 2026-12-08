@@ -23,6 +23,7 @@ import { useCartStore, useLocaleStore, useAuthStore } from "@/stores";
 import Link from "next/link";
 import PrivacyReceipt from "@/components/checkout/PrivacyReceipt";
 import { packagingNotice } from "@/lib/discretion";
+import AdultConfirmInline from "@/components/age/AdultConfirmInline";
 
 // Stripe public key (test mode)
 const stripePromise = loadStripe(
@@ -167,6 +168,7 @@ export default function PaymentPage() {
   const [bankDetails, setBankDetails] = useState<BankDetails | null>(null);
   const [cryptoUrl, setCryptoUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [ageRequired, setAgeRequired] = useState(false);
   const [orderTotalCents, setOrderTotalCents] = useState<number | null>(null);
   const [availableMethods, setAvailableMethods] =
     useState<MethodAvailability | null>(null);
@@ -300,6 +302,11 @@ export default function PaymentPage() {
         });
 
         const data = await response.json();
+        if (response.status === 403 && data.code === "AGE_CONFIRMATION_REQUIRED") {
+          // Ask inline; confirming retries the order (see the banner below)
+          setAgeRequired(true);
+          return null;
+        }
         if (!response.ok)
           throw new Error(data.error || "Failed to create order");
 
@@ -525,6 +532,16 @@ export default function PaymentPage() {
         <div className="grid lg:grid-cols-3 gap-12">
           {/* Payment Form */}
           <div className="lg:col-span-2">
+            {ageRequired && (
+              <div className="mb-6">
+                <AdultConfirmInline
+                  onConfirmed={() => {
+                    setAgeRequired(false);
+                    initializePayment(selectedMethod);
+                  }}
+                />
+              </div>
+            )}
             {error && (
               <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 text-sm">
                 {error}

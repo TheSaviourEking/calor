@@ -4,6 +4,12 @@ import { getSession } from '@/lib/auth/session'
 import { stripe } from '@/lib/payments/stripe'
 import { createSubscriptionCheckout } from '@/lib/payments/stripe-subscriptions'
 import { config } from '@/lib/config'
+import { hasAdultConfirmation } from '@/lib/age/cookie'
+
+const AGE_REQUIRED = {
+  error: 'Please confirm you are an adult to continue.',
+  code: 'AGE_CONFIRMATION_REQUIRED',
+} as const
 
 export async function GET(request: NextRequest) {
   try {
@@ -35,6 +41,10 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    if (!(await hasAdultConfirmation())) {
+      return NextResponse.json(AGE_REQUIRED, { status: 403 })
+    }
+
     const session = await getSession()
     if (!session?.customerId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

@@ -26,7 +26,8 @@ const { db, getSession } = vi.hoisted(() => {
 vi.mock('@/lib/db', () => ({ db }))
 vi.mock('@/lib/auth/session', () => ({ getSession, verifyToken: vi.fn(async () => null) }))
 vi.mock('next/headers', () => ({
-  cookies: async () => ({ get: () => undefined }),
+  // The age confirmation is the first check on the payment routes; these tests are about authorization
+  cookies: async () => ({ get: (name: string) => (name === 'calor_age_verified' ? { name, value: '1' } : undefined) }),
   headers: async () => new Headers(),
 }))
 vi.mock('@/lib/config', () => ({

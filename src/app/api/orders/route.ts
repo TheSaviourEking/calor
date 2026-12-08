@@ -7,9 +7,19 @@ import { priceOrder, OrderPricingError } from '@/lib/orders/pricing'
 import { sendOrderConfirmationFor } from '@/lib/orders/lifecycle'
 import { rateLimitByIp } from '@/lib/rate-limit'
 import { PUBLIC_IMAGE_SELECT } from '@/lib/photos/public-image'
+import { hasAdultConfirmation } from '@/lib/age/cookie'
+
+const AGE_REQUIRED = {
+  error: 'Please confirm you are an adult to continue.',
+  code: 'AGE_CONFIRMATION_REQUIRED',
+} as const
 
 export async function POST(request: NextRequest) {
   try {
+    if (!(await hasAdultConfirmation())) {
+      return NextResponse.json(AGE_REQUIRED, { status: 403 })
+    }
+
     const rl = await rateLimitByIp(request, 'orders:create', { windowMs: 60_000, maxRequests: 10 })
     if (!rl.allowed) {
       return NextResponse.json({ error: 'Too many orders. Please try again in a minute.' }, { status: 429 })

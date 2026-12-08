@@ -23,6 +23,8 @@ import { toast } from "sonner";
 import AddressAutocomplete from "@/components/checkout/AddressAutocomplete";
 import Link from "next/link";
 import { STATEMENT_DESCRIPTOR } from '@/lib/discretion'
+import AdultConfirmInline from '@/components/age/AdultConfirmInline'
+import { useAdultConfirmed } from '@/lib/age/client'
 
 interface GiftWrappingOption {
   id: string;
@@ -59,6 +61,7 @@ export default function CheckoutClient({
     getTotalDiscount,
   } = useCheckoutStore();
 
+  const adultConfirmed = useAdultConfirmed();
   const [formData, setFormData] = useState({
     email: "",
     firstName: "",
@@ -817,6 +820,13 @@ export default function CheckoutClient({
                   </span>
                 </div>
               </div>
+
+              {/* Age confirmation, asked once before the payment step */}
+              {!adultConfirmed && (
+                <div className="mb-4">
+                  <AdultConfirmInline />
+                </div>
+              )}
 
               {/* Continue Button */}
               <button
