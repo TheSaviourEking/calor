@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useId } from 'react'
 import ProductPhoto from '@/components/product/ProductPhoto'
 import type { PhotoTreatment } from '@/lib/photos/types'
 import { useParams } from 'next/navigation'
@@ -133,16 +133,19 @@ export default function StreamViewerClient() {
   // No socket, no join_stream and no LiveKit until the visitor has answered the age line.
   const adult = useAdultConfirmed()
 
-  // Generate guest ID
-  const guestId = typeof window !== 'undefined'
-    ? localStorage.getItem('stream_guest_id') || `guest_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
-    : ''
+  const chatHintId = useId()
+
+  // The guest id from an earlier visit, or a new one made once per page view. It is only
+  // stored (and only used) after the visitor has answered the age question.
+  const [guestId] = useState(() =>
+    typeof window !== 'undefined'
+      ? localStorage.getItem('stream_guest_id') || `guest_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`
+      : ''
+  )
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('stream_guest_id', guestId)
-    }
-  }, [guestId])
+    if (adult && guestId) localStorage.setItem('stream_guest_id', guestId)
+  }, [adult, guestId])
 
   // Fetch stream data
   useEffect(() => {
@@ -693,17 +696,24 @@ export default function StreamViewerClient() {
                     placeholder="Say something..."
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
-                    disabled={stream.status !== 'live'}
+                    disabled={stream.status !== 'live' || !adult}
+                    aria-describedby={stream.status === 'live' && !adult ? chatHintId : undefined}
                     className="flex-1 px-3 py-2 bg-warm-gray/10 border border-warm-gray/20 text-cream font-body text-sm focus:outline-none focus:border-terracotta disabled:opacity-50"
                   />
                   <button
                     type="submit"
-                    disabled={!chatInput.trim() || stream.status !== 'live'}
+                    aria-label="Send"
+                    disabled={!chatInput.trim() || stream.status !== 'live' || !adult}
                     className="w-10 h-10 bg-terracotta text-cream flex items-center justify-center disabled:opacity-50"
                   >
                     <Send className="w-4 h-4" />
                   </button>
                 </form>
+                {stream.status === 'live' && !adult && (
+                  <p id={chatHintId} className="font-body text-warm-gray text-xs mt-2">
+                    Answer the age question in the player to chat.
+                  </p>
+                )}
               </div>
             )}
           </div>

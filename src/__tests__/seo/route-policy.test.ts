@@ -94,6 +94,11 @@ describe('route policy table', () => {
     expect(routeClass('/account/vip')).toBe('switched-off')
   })
 
+  it('keeps the switched-off rewrite target out of search entirely', () => {
+    expect(routeClass('/_switched-off')).toBe('private')
+    expect(robotsHeaderFor('/_switched-off', true)).toBe('noindex, nofollow')
+  })
+
   it('exposes the category lists', () => {
     expect([...NOINDEX_CATEGORY_SLUGS]).toEqual(['bundles', 'kink-fetish'])
     expect([...SEARCH_EXCLUDED_CATEGORIES]).toEqual(['kink-fetish'])

@@ -26,7 +26,8 @@ export const config = {
 function ageGateTarget(request: NextRequest): URL {
   const params = request.nextUrl.searchParams;
   const target = new URL(
-    safeInternalPath(params.get("callbackUrl") ?? params.get("returnTo")),
+    // `||`, not `??`: an empty callbackUrl ("?callbackUrl=&returnTo=/x") still falls back.
+    safeInternalPath(params.get("callbackUrl") || params.get("returnTo")),
     request.url
   );
   return target.pathname === AGE_GATE_PATH ? new URL("/", request.url) : target;

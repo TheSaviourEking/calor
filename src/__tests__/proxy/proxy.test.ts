@@ -63,6 +63,12 @@ describe('proxy: /age-gate', () => {
     expect(target(res)).toBe('/checkout')
   })
 
+  it('falls back to returnTo when callbackUrl is empty', () => {
+    const res = call('/age-gate?callbackUrl=&returnTo=%2Fcheckout')
+    expect(res.status).toBe(308)
+    expect(target(res)).toBe('/checkout')
+  })
+
   it('sends a bare /age-gate home', () => {
     const res = call('/age-gate')
     expect(res.status).toBe(308)
@@ -113,7 +119,7 @@ describe('proxy: X-Robots-Tag', () => {
     ['/account/orders', { cookies: { calor_session: 'x' } }, 'noindex, nofollow'], // PRIVATE pass-through
     ['/api/couples', { method: 'POST' }, 'noindex, nofollow'], // switched-off 404 JSON
     ['/registry', {}, 'noindex, nofollow'], // switched-off rewrite
-    ['/_switched-off', {}, 'noindex'], // the rewrite target's own pass
+    ['/_switched-off', {}, 'noindex, nofollow'], // the rewrite target's own pass
   ]
 
   describe('calo.one with the switch on', () => {
