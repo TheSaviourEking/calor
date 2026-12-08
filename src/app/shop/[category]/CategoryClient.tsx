@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeft } from 'lucide-react'
+import Link from 'next/link'
 import ProductCard from '@/components/product/ProductCard'
 
 interface Product {
@@ -52,13 +52,27 @@ export default function CategoryClient({ category, products }: CategoryClientPro
       {/* Header */}
       <div className="bg-charcoal py-16">
         <div className="max-w-7xl mx-auto px-6 lg:px-8">
-          <a
-            href="/shop"
-            className="inline-flex items-center gap-2 font-body text-warm-gray text-sm mb-6 hover:text-terracotta transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to Shop
-          </a>
+          <nav aria-label="Breadcrumb" className="mb-6">
+            <ol className="flex flex-wrap items-center gap-2 font-body text-sm text-warm-gray">
+              <li>
+                <Link href="/" className="hover:text-terracotta transition-colors">
+                  Home
+                </Link>
+              </li>
+              <li className="flex items-center gap-2">
+                <span aria-hidden="true">/</span>
+                <Link href="/shop" className="hover:text-terracotta transition-colors">
+                  Shop
+                </Link>
+              </li>
+              <li className="flex items-center gap-2">
+                <span aria-hidden="true">/</span>
+                <span aria-current="page" className="text-cream">
+                  {category.name}
+                </span>
+              </li>
+            </ol>
+          </nav>
           <div className="flex items-center gap-3 mb-4">
             <h1
               className="font-display text-cream"

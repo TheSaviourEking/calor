@@ -6,6 +6,8 @@ import { serialise } from "@/lib/serialise";
 import { PUBLIC_IMAGE_SELECT } from '@/lib/photos/public-image'
 import type { Metadata } from "next";
 import { pageMetadata } from '@/lib/seo/metadata'
+import { buildBreadcrumbs } from '@/lib/seo/structured-data'
+import { JsonLd } from '@/lib/seo/json-ld'
 
 export const dynamic = 'force-dynamic'
 
@@ -78,8 +80,16 @@ export default async function CategoryPage({ params }: PageProps) {
 
   if (!category) notFound();
 
+  // Mirrors the visible trail in CategoryClient.
+  const breadcrumbsLd = buildBreadcrumbs([
+    { name: 'Home', path: '/' },
+    { name: 'Shop', path: '/shop' },
+    { name: category.name },
+  ])
+
   return (
     <ClientWrapper>
+      <JsonLd data={breadcrumbsLd} />
       <CategoryClient category={serialise(category) as any} products={serialise(products) as any} />
     </ClientWrapper>
   );

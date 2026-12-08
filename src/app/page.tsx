@@ -1,5 +1,7 @@
 import { Suspense } from 'react'
 import { HOME_DESCRIPTION, pageMetadata } from '@/lib/seo/metadata'
+import { buildHomeGraph } from '@/lib/seo/structured-data'
+import { JsonLd } from '@/lib/seo/json-ld'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,6 +33,9 @@ function SectionSkeleton() {
 export default function Home() {
   return (
     <ClientWrapper>
+      {/* The shop and the website, on the home page only (spec 10.2) */}
+      <JsonLd data={buildHomeGraph()} />
+
       {/* Hero — no scroll reveal, it's the entry point */}
       <Hero />
 

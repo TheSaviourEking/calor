@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { isPurchasable } from "@/lib/catalog/availability";
 import {
   Heart,
   Minus,
@@ -253,9 +254,8 @@ export default function ProductDetailClient({
 
   const isInWishlistState = isInWishlist(product.id);
   const price = selectedVariant?.price || 0;
-  const isOutOfStock =
-    product.inventoryCount === 0 ||
-    (selectedVariant && selectedVariant.stock === 0);
+  // The same rule as the structured data and checkout: digital is always available.
+  const isOutOfStock = !isPurchasable(product, selectedVariant);
 
   // Combine images and featured video for gallery
   const mediaItems = [
