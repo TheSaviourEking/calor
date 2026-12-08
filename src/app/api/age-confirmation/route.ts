@@ -7,7 +7,9 @@ function returnPath(request: NextRequest): string {
   if (!referer) return '/'
   try {
     const ref = new URL(referer)
-    if (ref.origin !== new URL(request.url).origin) return '/'
+    // Behind the standalone server request.url is the internal listen origin; the visitor's host is in Host.
+    const host = request.headers.get('host') ?? new URL(request.url).host
+    if (ref.host.toLowerCase() !== host.toLowerCase()) return '/'
     return safeInternalPath(ref.pathname + ref.search)
   } catch {
     return '/'
@@ -18,7 +20,7 @@ export async function POST(request: NextRequest) {
   const wantsJson = (request.headers.get('accept') ?? '').includes('application/json')
   const response = wantsJson
     ? new NextResponse(null, { status: 204 })
-    : NextResponse.redirect(new URL(returnPath(request), request.url), 303)
+    : new NextResponse(null, { status: 303, headers: { Location: returnPath(request) } })
 
   response.cookies.set(AGE_COOKIE, '1', {
     path: '/',

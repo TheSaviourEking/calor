@@ -41,7 +41,7 @@ interface BlogCategory {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
   const post = await db.blogPost.findUnique({
-    where: { slug, published: true },
+    where: { slug, published: true, publishedAt: { lte: new Date() } },
     select: { slug: true, title: true, excerpt: true },
   })
   if (!post) notFound()
@@ -50,7 +50,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 async function getBlogPost(slug: string): Promise<BlogPost> {
   const post = await db.blogPost.findUnique({
-    where: { slug, published: true },
+    where: { slug, published: true, publishedAt: { lte: new Date() } },
     include: {
       author: true,
       category: true,

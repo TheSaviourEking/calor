@@ -19,6 +19,7 @@ const MATCH: Record<string, string> = {
   Slackbot: 'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)',
   WhatsApp: 'WhatsApp/2.23.20.0',
   LinkedInBot: 'LinkedInBot/1.0 (compatible; Mozilla/5.0; Apache-HttpClient +http://www.linkedin.com)',
+  Googlebot: 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
   Bingbot: 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)',
   'Google-InspectionTool': 'Mozilla/5.0 (compatible; Google-InspectionTool/1.0;)',
 }

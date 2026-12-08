@@ -43,9 +43,10 @@ describe('robots', () => {
       expect(rule.allow).toBe('/')
       expect(rule.disallow).toEqual(DISALLOW)
     }
-    expect(rules[0].userAgent).toEqual(
-      expect.arrayContaining(['*', 'Googlebot', 'Bingbot', 'OAI-SearchBot', 'Claude-SearchBot', 'Twitterbot']),
-    )
+    expect(rules[0].userAgent).toEqual([
+      '*', 'Googlebot', 'Bingbot', 'Applebot', 'OAI-SearchBot', 'Claude-SearchBot',
+      'PerplexityBot', 'Amzn-SearchBot', 'Meta-WebIndexer', 'facebookexternalhit', 'Twitterbot',
+    ])
     expect(rules[1].userAgent).toEqual(['ChatGPT-User', 'Claude-User', 'Perplexity-User', 'Meta-ExternalFetcher', 'Amzn-User'])
     expect(rules[2].userAgent).toEqual(
       ['GPTBot', 'ClaudeBot', 'Google-Extended', 'Applebot-Extended', 'Meta-ExternalAgent', 'Amazonbot', 'CCBot'],

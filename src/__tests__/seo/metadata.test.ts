@@ -198,6 +198,19 @@ describe('INDEX pages', () => {
     const m = await generateMetadata({ params: Promise.resolve({ slug: 'first-steps' }) })
     expect(m).toEqual(pageMetadata({ path: '/blog/first-steps', title: 'First steps', description: 'Where to begin.', card: 'full' }))
     expect(db.blogPost.findUnique.mock.calls[0][0].where).toMatchObject({ slug: 'first-steps', published: true })
+    expect(db.blogPost.findUnique.mock.calls[0][0].where.publishedAt.lte).toBeInstanceOf(Date)
+  })
+
+  it('/blog/[slug]: a future-dated post is a 404 for the page and for its metadata', async () => {
+    const mod = await import('@/app/blog/[slug]/page')
+    db.blogPost.findUnique.mockReset()
+    // Stand in for the database: honour the publishedAt cutoff in the query.
+    const future = { id: 'p', slug: 'later', title: 'Later', excerpt: 'x', publishedAt: new Date(Date.now() + 86_400_000) }
+    db.blogPost.findUnique.mockImplementation(async ({ where }: { where: { publishedAt?: { lte: Date } } }) =>
+      !where.publishedAt || future.publishedAt <= where.publishedAt.lte ? future : null,
+    )
+    await expect(mod.generateMetadata({ params: Promise.resolve({ slug: 'later' }) })).rejects.toThrow()
+    await expect(mod.default({ params: Promise.resolve({ slug: 'later' }) })).rejects.toThrow()
   })
 })
 

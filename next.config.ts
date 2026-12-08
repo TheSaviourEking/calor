@@ -18,7 +18,7 @@ function r2PublicPatterns() {
 const NEXT_DEFAULT_HTML_LIMITED_BOTS =
   /[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight/i;
 const EXTRA_HTML_LIMITED_BOTS =
-  "GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|TelegramBot|Pinterest|Amzn-SearchBot|Meta-WebIndexer|Meta-ExternalFetcher|CCBot";
+  "Googlebot|GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|TelegramBot|Pinterest|Amzn-SearchBot|Meta-WebIndexer|Meta-ExternalFetcher|CCBot";
 
 const nextConfig: NextConfig = {
   // standalone output for Docker/VPS — set STANDALONE=true in env
