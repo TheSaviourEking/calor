@@ -56,9 +56,17 @@ docker exec kt-pg psql -q -U postgres -c "
   CREATE TABLE shop.orders (id int PRIMARY KEY, total numeric);
   INSERT INTO shop.orders SELECT g, g * 10 FROM generate_series(1, 5) g;" >/dev/null
 
-age-keygen -o /root/key.txt 2>/dev/null
+# Classic keys, as the runbooks make them: -pq=false where this age knows it (1.3 and later make
+# post-quantum keys by default), plain age-keygen on older ones, which only make classic keys.
+pq=
+age-keygen -h 2>&1 | grep -q -- '-pq=false' && pq=-pq=false
+# shellcheck disable=SC2086 # $pq is empty or one word
+age-keygen $pq -o /root/key.txt 2>/dev/null
 rec=$(age-keygen -y /root/key.txt)
-age-keygen -o /root/other-key.txt 2>/dev/null
+# shellcheck disable=SC2086
+age-keygen $pq -o /root/other-key.txt 2>/dev/null
+check "the test key is a classic age1 key, the shape backup.sh accepts" \
+  sh -c 'printf "%s\n" "$0" | grep -Eqx "age1[02-9ac-hj-np-z]{58}"' "$rec"
 
 envf() { # envf <name> <lines>: writes backup.d/<name>.env, mode 600
   printf '%s\n' "$2" >"/etc/server-kit/backup.d/$1.env"
