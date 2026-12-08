@@ -82,16 +82,11 @@ export async function GET(
       },
     })
 
-    // Get wishlist count
-    const wishlistAdds = await db.stockAlert.count({
-      where: { productId },
-    })
-
     return NextResponse.json({
       totalViews: product.viewCount,
       recentViews,
       totalPurchases: product.purchaseCount,
-      wishlistCount: product.wishlistCount || wishlistAdds,
+      wishlistCount: product.wishlistCount,
       inventoryCount: product.inventoryCount,
       isLowStock: product.inventoryCount > 0 && product.inventoryCount <= 5,
       isOutOfStock: product.inventoryCount <= 0,

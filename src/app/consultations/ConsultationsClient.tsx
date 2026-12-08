@@ -195,8 +195,7 @@ export default function ConsultationsClient() {
             Virtual Consultations
           </h1>
           <p className="font-body text-warm-gray max-w-2xl mx-auto mt-4">
-            Connect with certified wellness experts for personalized guidance. 
-            Private, discreet, and tailored to your needs.
+            A private conversation about the products, at your own pace.
           </p>
         </div>
       </div>

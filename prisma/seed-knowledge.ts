@@ -9,7 +9,7 @@ const knowledgeEntries = [
     // ==========================================
     {
         question: 'What are your shipping options?',
-        answer: 'We offer several shipping options:\n\n📦 **Standard Shipping** (5–7 business days) — Free on orders over $50\n⚡ **Express Shipping** (2–3 business days) — $9.99\n🚀 **Overnight Shipping** (next business day) — $19.99\n\nAll orders are shipped within 24 hours on business days and include tracking.',
+        answer: 'Shipping is one flat rate:\n\n📦 **Standard Shipping** — $12, free on orders of $75 or more\n\nDelivery is usually 5 business days. All orders are shipped within 24 hours on business days and include tracking.',
         category: 'shipping',
         keywords: 'shipping,delivery,ship,how long,delivery time,cost,free shipping,standard,express,overnight',
         intent: 'shipping_info',
@@ -41,7 +41,7 @@ const knowledgeEntries = [
     // ==========================================
     {
         question: 'What is your return policy?',
-        answer: 'We want you to be completely satisfied! Our return policy:\n\n✅ **30-day return window** from delivery date\n✅ **Free returns** on orders over $50\n📦 Items must be **unused** and in **original sealed packaging**\n⚡ Refunds processed within **3–5 business days**\n\nFor hygiene reasons, opened intimate items cannot be returned but may be eligible for exchange if defective.',
+        answer: 'We want you to be completely satisfied! Our return policy:\n\n✅ **30 days** to return unopened products\n📦 We send a **prepaid label** for faulty or wrong items; otherwise you pay return postage\n⚡ Refunds arrive within **5–7 business days** of us receiving the return\n\nFor hygiene reasons, opened products cannot be returned. Full details: /legal/returns',
         category: 'returns',
         keywords: 'return,refund,exchange,send back,money back,return policy,30 day',
         intent: 'returns',
@@ -187,7 +187,7 @@ const knowledgeEntries = [
     },
     {
         question: 'Are your products age-restricted?',
-        answer: 'Yes, you must be 18 or older to purchase from calo. We verify age during account creation and checkout.\n\nRestricted products are gated behind an age verification prompt for added compliance.',
+        answer: 'Yes, you must be 18 or older to purchase from calo. We ask you to confirm you are an adult.',
         category: 'general',
         keywords: 'age,18,restricted,adult,age verification,minor',
         intent: 'general',

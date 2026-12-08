@@ -190,8 +190,7 @@ export default function SupportChatClient() {
             <ul className="space-y-2 font-body text-warm-gray text-sm">
               <li>No account required</li>
               <li>No personal information shared</li>
-              <li>Conversation not stored after session ends</li>
-              <li>Bank-grade encryption</li>
+              <li>Sent over an encrypted connection</li>
             </ul>
           </div>
 
@@ -208,7 +207,7 @@ export default function SupportChatClient() {
               </div>
             )}
             <p className="font-body text-warm-gray/70 text-xs mt-4">
-              Available 24/7. Average response time under 2 minutes.
+              We reply as soon as we can.
             </p>
           </div>
         </div>

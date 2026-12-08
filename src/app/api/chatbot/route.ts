@@ -716,7 +716,7 @@ async function generateIntentResponse(
       break
 
     case 'returns':
-      content = 'Our return policy allows returns within **30 days** of delivery for unused items in original packaging. Free returns on orders over $50.\n\nWould you like to start a return?'
+      content = 'You can return unopened products within **30 days**. We send a prepaid label for faulty or wrong items; otherwise you pay return postage. Refunds arrive within 5–7 business days of us receiving the return. Full details: [/legal/returns](/legal/returns)\n\nWould you like to start a return?'
       suggestedActions = sentiment === 'negative'
         ? ['start_return', 'escalate_to_support']
         : ['start_return', 'return_policy']

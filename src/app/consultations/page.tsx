@@ -4,7 +4,7 @@ import ConsultationsClient from './ConsultationsClient'
 
 export const metadata: Metadata = {
   title: 'Virtual Consultations',
-  description: 'Book a private consultation with our certified wellness experts. Get personalized recommendations and guidance in a discreet, professional setting.'
+  description: 'A private conversation about the products, at your own pace.'
 }
 
 export default function ConsultationsPage() {

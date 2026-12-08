@@ -65,7 +65,7 @@ export default function OurStoryPage() {
               Built to last
             </h2>
             <p className="font-body text-warm-gray text-base leading-relaxed mb-8">
-              Every product in our catalog is chosen with intention. We read the reviews, test the materials, and consider the lifespan of what we sell. If something does not meet our standards, it does not make it to the site.
+              Every product in our catalogue is chosen with intention, and we consider how long it will last.
             </p>
             <p className="font-body text-warm-gray text-base leading-relaxed">
               This is calo. Warmth lives here.

@@ -2,7 +2,7 @@ import { db } from '@/lib/db'
 import { Gift } from 'lucide-react'
 
 async function getGiftSets() {
-  const giftSlugs = ['honeymoon-kit', 'self-care-night-set', 'date-night-duo']
+  const giftSlugs = ['honeymoon-kit', 'self-care-night-set']
   
   const products = await db.product.findMany({
     where: {
@@ -18,36 +18,12 @@ async function getGiftSets() {
     },
   })
 
-  // Add a placeholder for the date-night-duo if it doesn't exist
-  const result: any[] = [...products]
-  if (!products.find(p => p.slug === 'date-night-duo')) {
-     
-    result.push({
-      id: 'placeholder-date-night',
-      slug: 'date-night-duo',
-      name: 'Date Night Duo',
-      shortDescription: 'A paired set for connection. One card game, one massage oil. An evening planned.',
-      fullDescription: '',
-      categoryId: '',
-      category: { name: 'For Connection' },
-      variants: [{ id: 'v1', price: 7500, name: 'Standard', sku: 'SKU-DND', stock: 20, productId: 'placeholder-date-night' }],
-      tags: '[]',
-      isDigital: false,
-      isRestricted: false,
-      requiresConsentGate: false,
-      inventoryCount: 20,
-      published: true,
-      badge: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    })
-  }
-
-  return result
+  return products
 }
 
 export default async function GiftSets() {
   const gifts = await getGiftSets()
+  if (gifts.length === 0) return null
 
   return (
     <section id="gifts" className="py-20 lg:py-32 bg-blush">

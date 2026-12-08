@@ -5,9 +5,7 @@ import Link from 'next/link'
 const marqueeItems = [
   { text: 'Free discreet shipping over $75', href: '/legal/returns' },
   { text: 'Crypto, card & bank transfer accepted', href: '/legal/discreet-billing' },
-  { text: 'Age-verified. Privacy-first.', href: '/our-story' },
-  { text: 'New arrivals every week', href: '/shop' },
-  { text: 'Curated by intimacy experts', href: '/our-story' },
+  { text: 'Privacy first.', href: '/our-story' },
 ]
 
 function DiamondSeparator() {

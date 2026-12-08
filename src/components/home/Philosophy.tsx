@@ -1,25 +1,21 @@
-import { Package, Truck, RotateCcw, Shield } from 'lucide-react'
+import { Shield, RotateCcw, CreditCard } from 'lucide-react'
+import { STATEMENT_DESCRIPTOR } from '@/lib/discretion'
 
 const stats = [
   {
-    value: '12k+',
-    label: 'Products curated and reviewed',
-    icon: Package,
-  },
-  {
-    value: '100%',
-    label: 'Discreet packaging on every order',
+    value: 'Plain',
+    label: 'packaging, by default',
     icon: Shield,
   },
   {
-    value: '48h',
-    label: 'Average delivery time',
-    icon: Truck,
+    value: '30 days',
+    label: 'to return unopened items',
+    icon: RotateCcw,
   },
   {
-    value: '30-day',
-    label: 'No-questions returns',
-    icon: RotateCcw,
+    value: STATEMENT_DESCRIPTOR,
+    label: 'on your card statement',
+    icon: CreditCard,
   },
 ]
 
