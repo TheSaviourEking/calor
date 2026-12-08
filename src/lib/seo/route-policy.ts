@@ -95,7 +95,13 @@ const RULES: readonly Rule[] = [
 ]
 
 function segments(path: string): string[] {
-  return path.toLowerCase().split('/').filter(Boolean)
+  let decoded = path
+  try {
+    decoded = decodeURIComponent(path)
+  } catch {
+    // Malformed encoding: no route would match it either, so match it as written.
+  }
+  return decoded.toLowerCase().split('/').filter(Boolean)
 }
 
 function matches(pattern: string, path: string[]): boolean {

@@ -107,6 +107,15 @@ describe('robotsHeaderFor', () => {
     ['/shop', null],
     ['/search', 'noindex'],
     ['/account/orders', 'noindex, nofollow'],
+    ['/admin', 'noindex, nofollow'],
+    ['/admin/users', 'noindex, nofollow'],
+    ['/api/orders', 'noindex, nofollow'],
+    ['/shop/%62undles', 'noindex'],
+    ['/shop/%6Bink-fetish', 'noindex'],
+    ['/shop//kink-fetish', 'noindex'],
+    ['/shop/Kink-Fetish/', 'noindex'],
+    ['/%61dmin', 'noindex, nofollow'],
+    ['/%61dmin/users', 'noindex, nofollow'],
   ]
   it.each(cases)('indexable: %s', (path, expected) => {
     expect(robotsHeaderFor(path, true)).toBe(expected)
