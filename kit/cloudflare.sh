@@ -3,7 +3,8 @@
 # open connections to the edge's ports 80 and 443, and the edge takes the visitor's address
 # from CF-Connecting-IP when, and only when, the connection comes from Cloudflare.
 # Opt-in per server; a server not behind Cloudflare never runs `enable`. Run as root:
-#   cloudflare.sh enable    marker, refresh, then systemctl enable --now server-kit-firewall.service
+#   cloudflare.sh enable    marker, refresh, release the lock, then systemctl enable --now
+#                           server-kit-firewall.service (its apply takes the lock itself)
 #   cloudflare.sh refresh   fetch Cloudflare's IPv4 ranges; on a good list write the list and the
 #                           edge's trusted-proxy snippet (through edge-site.sh), then apply
 #   cloudflare.sh apply     ipset server-kit-cf from the list, then the DOCKER-USER rules
@@ -63,6 +64,7 @@ trap 'rm -rf "$tmp"' EXIT
 trap 'exit 130' INT TERM
 
 # One run at a time (cron refresh, the boot unit, a person). edge-site.sh takes its own lock.
+locked=0
 if command -v flock >/dev/null 2>&1; then
   exec 9>> "$LOCK"
   n=0
@@ -71,7 +73,16 @@ if command -v flock >/dev/null 2>&1; then
     sleep 1
     n=$((n + 1))
   done
+  locked=1
 fi
+# unlock: let the next run in. enable calls it before it starts the unit, whose apply takes
+# the lock itself: holding it there would make the two wait on each other.
+unlock() {
+  [ "$locked" -eq 1 ] || return 0
+  flock -u 9
+  exec 9>&-
+  locked=0
+}
 
 # valid_list <file>: every line an IPv4 CIDR (a.b.c.d/n, 0-255, 0-32, no leading zeros) and at
 # least MIN_RANGES lines.
@@ -196,6 +207,9 @@ cmd_enable() {
     [ "$had_marker" -eq 1 ] || rm -f "$MARKER"
     die "enable: refresh failed; Cloudflare mode not enabled"
   fi
+  # The rules are in place. Starting the unit runs cloudflare.sh apply, which takes the lock:
+  # let go of it first, or apply waits for this run and this run waits for the unit.
+  unlock
   systemctl enable --now "$UNIT" >/dev/null 2>&1 \
     || die "enable: systemctl enable --now $UNIT failed (is it installed? run setup.sh); the rules are applied but will not come back after a reboot"
   log "Cloudflare mode enabled: only Cloudflare reaches ports 80 and 443; $UNIT re-applies the rules after Docker starts"

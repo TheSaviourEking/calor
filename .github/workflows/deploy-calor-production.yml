@@ -84,6 +84,9 @@ jobs:
         env:
           DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
         run: |
+          # grep -x checks line by line: a value with a line break must be refused before it.
+          [ "$(printf '%s' "$DEPLOY_HOST" | tr -d '\r\n')" = "$DEPLOY_HOST" ] \
+            || { echo "::error::the production environment variable DEPLOY_HOST holds a line break"; exit 1; }
           printf '%s\n' "$DEPLOY_HOST" | grep -Eqx '([0-9]{1,3}\.){3}[0-9]{1,3}|([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?' \
             || { echo "::error::the production environment variable DEPLOY_HOST is not an IPv4 address or host name"; exit 1; }
           SSH_KEY_FILE="$RUNNER_TEMP/deploy_key" deploy/ship.sh "deploy@$DEPLOY_HOST" "$SHA12" production

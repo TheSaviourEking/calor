@@ -145,6 +145,7 @@ staging deploy, `deploy/staging/preflight.sh` checks the settings file and **ref
 - `NEXT_PUBLIC_BASE_URL` is not exactly `https://staging.calo.one`.
 - `DATABASE_URL` is empty or does not point at staging's own database (host `postgres`).
 - `POSTGRES_PASSWORD` is empty.
+- the settings file has `SEARCH_INDEXING=on` (only production may; see 4.1).
 - the settings file is missing, not mode 600, or cannot be read.
 
 It never prints the values. To run the check by hand:
@@ -153,7 +154,7 @@ It never prints the values. To run the check by hand:
 ssh root@SERVER "su -s /bin/sh deploy -c 'sh /srv/calor-staging/current/deploy/staging/preflight.sh'"
 ```
 
-## Search indexing switch
+### 4.1 Search indexing switch (production only)
 
 Production tells search engines to stay away until one line is in `/srv/calor/env`:
 `SEARCH_INDEXING=on`. Staging never takes it (its preflight refuses a file that has it). Nothing
@@ -397,8 +398,12 @@ the server.
 **2. The age key (locks and opens the backups).** On the Mac:
 
 ```sh
-age-keygen -o ~/calor-backup-age-key.txt
+age-keygen -pq=false -o ~/calor-backup-age-key.txt
 ```
+
+`-pq=false` asks for a classic key: newer age makes a post-quantum key unless told otherwise, and
+the server's backup accepts only a classic `age1...` key. (An age too old to know `-pq=false`
+says so and stops; it makes classic keys anyway, so run the line without it.)
 
 It prints `Public key: age1...`: keep that line for step 7. The file `~/calor-backup-age-key.txt`
 is the **private key**: put a copy in your password manager and one on a USB stick. Without it no

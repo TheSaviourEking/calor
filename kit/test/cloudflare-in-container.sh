@@ -111,8 +111,21 @@ case "$1" in
   *) exit 2 ;;
 esac
 EOF
-# systemctl stand-in (the container has no systemd): records its arguments.
-printf '#!/bin/sh\necho "$*" >> /tmp/systemctl.calls\n' > /usr/local/sbin/systemctl
+# systemctl stand-in (the container has no systemd): records its arguments and, like systemd,
+# starting the unit (enable --now, start) runs its ExecStart, cloudflare.sh apply, waits for it
+# and fails when it fails. A oneshot that is still waiting after 30 s counts as failed here, so
+# an enable that holds the lock while the unit wants it fails in seconds, not after 120.
+cat > /usr/local/sbin/systemctl <<'EOF'
+#!/bin/sh
+echo "$*" >> /tmp/systemctl.calls
+case "$*" in
+  "enable --now server-kit-firewall.service"|"start server-kit-firewall.service")
+    rc=0
+    timeout 30 sh /kit/cloudflare.sh apply >> /tmp/unit.log 2>&1 || rc=$?
+    echo "unit apply exit $rc" >> /tmp/unit.log
+    exit "$rc" ;;
+esac
+EOF
 chmod 755 /tmp/edge-site-stub.sh /usr/local/sbin/systemctl
 export EDGE_SITE=/tmp/edge-site-stub.sh EDGE_DIR=/srv/edge CF_IFACE=pub
 export CF_IPS_URL=file:///tmp/ips-v4.txt
@@ -140,6 +153,7 @@ check "snippet exact (trusted_proxies static <ranges>, client_ip_headers CF-Conn
   sh -c '[ "$(cat /srv/edge/global.d/cloudflare.caddy)" = "$0" ]' "$expected_snippet"
 check "snippet installed through edge-site.sh install-global cloudflare" grep -q '^install-global cloudflare ' /tmp/edge-site.calls
 check "unit enabled and started" grep -qx 'enable --now server-kit-firewall.service' /tmp/systemctl.calls
+check "the unit's apply ran while enable waited, and got the lock (no deadlock)" grep -qx 'unit apply exit 0' /tmp/unit.log
 check "set server-kit-cf holds the 10 ranges" sh -c '[ "$(ipset list server-kit-cf | sed -n "/^Members:/,\$p" | grep -c /)" -eq 10 ]'
 check "9 tagged rules" [ "$(tagged)" -eq 9 ]
 iptables -S DOCKER-USER | sed 's/^/  | /'
