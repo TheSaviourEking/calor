@@ -104,7 +104,7 @@ describe('CookieConsent waits for the age answer', () => {
   it('does not appear without an answer, even after 2 s', () => {
     render(<CookieConsent />)
     act(() => vi.advanceTimersByTime(2000))
-    expect(screen.queryByText('Essential Only')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'OK' })).toBeNull()
   })
 
   it('appears 1 s after the answer arrives', () => {
@@ -112,16 +112,16 @@ describe('CookieConsent waits for the age answer', () => {
     act(() => vi.advanceTimersByTime(2000))
     answerYes()
     act(() => vi.advanceTimersByTime(999))
-    expect(screen.queryByText('Essential Only')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'OK' })).toBeNull()
     act(() => vi.advanceTimersByTime(1))
-    expect(screen.getByText('Essential Only')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'OK' })).toBeInTheDocument()
   })
 
   it('appears after its 1 s delay for someone who already answered', () => {
     document.documentElement.setAttribute('data-adult', '')
     render(<CookieConsent />)
     act(() => vi.advanceTimersByTime(1000))
-    expect(screen.getByText('Essential Only')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'OK' })).toBeInTheDocument()
   })
 
   it('stays hidden once cookie consent was given', () => {
@@ -129,7 +129,7 @@ describe('CookieConsent waits for the age answer', () => {
     document.cookie = 'calor_consent=x; path=/'
     render(<CookieConsent />)
     act(() => vi.advanceTimersByTime(2000))
-    expect(screen.queryByText('Essential Only')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'OK' })).toBeNull()
   })
 })
 

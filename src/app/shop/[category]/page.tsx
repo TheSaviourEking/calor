@@ -19,7 +19,8 @@ async function getCategory(slug: string) {
   return db.category.findUnique({
     where: { slug },
     include: {
-      _count: { select: { products: true } },
+      // The "N products" label counts what shoppers can see, not drafts.
+      _count: { select: { products: { where: { published: true } } } },
     },
   });
 }

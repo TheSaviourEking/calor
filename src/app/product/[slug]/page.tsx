@@ -50,8 +50,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const metadata = pageMetadata({
     path: `/product/${product.slug}`,
     title: product.metaTitle || product.name,
+    // Trimmed first, so a whitespace-only field falls through to the next one.
     description:
-      product.metaDescription || product.shortDescription || cutAtWord(product.fullDescription, 155),
+      product.metaDescription?.trim() ||
+      product.shortDescription.trim() ||
+      cutAtWord(product.fullDescription, 155),
     card: 'neutral',
   });
   // Products in a category kept out of search are noindex too (spec 6).

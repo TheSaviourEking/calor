@@ -15,7 +15,11 @@ export async function GET() {
       }
     })
 
-    // If no plans exist, seed default plans
+    // If no plans exist, seed default plans.
+    // Features list only what the code provides: no loyalty multipliers, express
+    // shipping, concierge, gift wrapping, exclusives, early access or "value worth"
+    // figures, because nothing implements or checks them. Boxes carry no shipping
+    // charge (the plan price is the only charge), hence "Free shipping".
     if (plans.length === 0) {
       const defaultPlans = [
         {
@@ -31,8 +35,7 @@ export async function GET() {
             "Beginner-friendly selections",
             "Educational content included",
             "Discreet packaging",
-            "Cancel anytime",
-            "Loyalty points on every box"
+            "Cancel anytime"
           ]),
           boxContents: JSON.stringify([
             "Massage oil or candle",
@@ -45,18 +48,14 @@ export async function GET() {
         {
           slug: "intimacy-box",
           name: "Intimacy Box",
-          description: "Our most popular subscription! Receive a thoughtfully curated collection of premium products each month, perfect for solo or partner exploration.",
-          shortDescription: "Our bestselling monthly curation of premium products",
+          description: "Receive a thoughtfully curated collection of premium products each month, perfect for solo or partner exploration.",
+          shortDescription: "A monthly curation of premium products",
           priceCents: 7900, // $79/month
           interval: "monthly",
           intervalCount: 1,
           features: JSON.stringify([
             "5-6 premium products monthly",
-            "Value worth $120+",
             "Mix of wellness & pleasure items",
-            "Exclusive subscriber products",
-            "Priority access to new releases",
-            "Double loyalty points",
             "Free shipping"
           ]),
           boxContents: JSON.stringify([
@@ -64,7 +63,7 @@ export async function GET() {
             "Luxury lubricant",
             "Intimacy enhancement products",
             "Body care items",
-            "Surprise exclusive item"
+            "Surprise item"
           ]),
           sortOrder: 2
         },
@@ -78,11 +77,8 @@ export async function GET() {
           intervalCount: 1,
           features: JSON.stringify([
             "5-7 couple-focused products",
-            "Value worth $150+",
             "Partner activity guides",
             "His & hers selections",
-            "Exclusive couples products",
-            "Priority customer support",
             "Free shipping"
           ]),
           boxContents: JSON.stringify([
@@ -97,27 +93,19 @@ export async function GET() {
         {
           slug: "luxury-box",
           name: "Luxury Box",
-          description: "The ultimate indulgence for connoisseurs. Experience the finest products from top brands, with exclusive items not available elsewhere.",
+          description: "Our largest monthly box, chosen from the higher end of the range.",
           shortDescription: "Premium curation for the discerning enthusiast",
           priceCents: 14900, // $149/month
           interval: "monthly",
           intervalCount: 1,
           features: JSON.stringify([
             "6-8 luxury products",
-            "Value worth $250+",
-            "Exclusive designer items",
-            "Personal concierge service",
-            "First access to limited editions",
-            "Triple loyalty points",
-            "Complimentary gift wrapping",
-            "Free express shipping"
+            "Free shipping"
           ]),
           boxContents: JSON.stringify([
             "Designer toy or device",
             "Premium wellness products",
-            "Luxury skincare",
-            "Exclusive collaborations",
-            "Personalized recommendations"
+            "Luxury skincare"
           ]),
           sortOrder: 4
         },
@@ -131,17 +119,13 @@ export async function GET() {
           intervalCount: 3,
           features: JSON.stringify([
             "10-12 premium products",
-            "Value worth $300+",
             "Seasonal themes",
             "Full-size products",
-            "Exclusive quarterly releases",
-            "Double loyalty points",
             "Free shipping"
           ]),
           boxContents: JSON.stringify([
             "Seasonal curated selection",
             "Full-size wellness products",
-            "Exclusive items",
             "Seasonal theme items",
             "Educational content"
           ]),
