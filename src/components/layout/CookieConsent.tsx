@@ -47,8 +47,7 @@ export default function CookieConsent() {
       <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-start md:items-center gap-4">
         <div className="flex-1">
           <p className="font-body text-cream text-sm leading-relaxed">
-            We use essential cookies for site functionality and to remember that you confirmed you're an adult.
-            Optional cookies help us improve your experience.{' '}
+            We use essential cookies for site functionality and to remember that you confirmed you're an adult.{' '}
             <a href="/legal/privacy" className="text-terracotta hover:underline">
               Privacy Policy
             </a>

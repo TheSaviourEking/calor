@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { visibleBadge } from "@/lib/badges";
 import { isPurchasable } from "@/lib/catalog/availability";
 import {
   Heart,
@@ -439,7 +440,7 @@ export default function ProductDetailClient({
           <div>
             {/* Main Media */}
             <div className="aspect-square bg-gradient-to-br from-cream to-sand mb-4 relative overflow-hidden">
-              {product.badge && product.badge.toLowerCase() !== "bestseller" && (
+              {product.badge && visibleBadge(product.badge) && (
                 <span
                   className={`absolute top-4 left-4 z-10 px-3 py-1 text-xs font-body uppercase tracking-wider ${badgeStyles[product.badge] || "bg-charcoal text-warm-white"}`}
                 >

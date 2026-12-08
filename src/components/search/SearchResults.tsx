@@ -1,5 +1,6 @@
 'use client'
 
+import { visibleBadge } from '@/lib/badges'
 import { useState } from 'react'
 import { Grid, List, ArrowUpDown, Loader2, Sparkles, Star } from 'lucide-react'
 import ProductPhoto from '@/components/product/ProductPhoto'
@@ -249,7 +250,7 @@ export default function SearchResults({
                 )}
 
                 {/* Badge */}
-                {product.badge && (
+                {product.badge && visibleBadge(product.badge) && (
                   <span className={`absolute top-3 left-3 px-3 py-1 text-xs font-body uppercase tracking-wider ${badgeStyles[product.badge] || 'bg-charcoal text-cream'}`}>
                     {product.badge.replace('-', ' ')}
                   </span>
@@ -350,7 +351,7 @@ export default function SearchResults({
                     <span className="font-display text-charcoal/10 text-2xl">{product.name.charAt(0)}</span>
                   </div>
                 )}
-                {product.badge && (
+                {product.badge && visibleBadge(product.badge) && (
                   <span className={`absolute top-1 left-1 px-1.5 py-0.5 text-[0.6rem] font-body uppercase tracking-wider ${badgeStyles[product.badge] || 'bg-charcoal text-cream'}`}>
                     {product.badge.replace('-', ' ')}
                   </span>

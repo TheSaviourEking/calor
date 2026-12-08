@@ -114,3 +114,29 @@ describe('behaviour', () => {
     expect(body.wishlistCount).toBe(0)
   })
 })
+
+describe('bestseller claim helper', () => {
+  it('visibleBadge hides bestseller in any case and keeps other badges', async () => {
+    const { visibleBadge } = await import('@/lib/badges')
+    expect(visibleBadge('bestseller')).toBeNull()
+    expect(visibleBadge('Bestseller')).toBeNull()
+    expect(visibleBadge(null)).toBeNull()
+    expect(visibleBadge('new')).toBe('new')
+  })
+
+  it('no customer-facing source offers a bestseller search or badge', () => {
+    for (const f of [
+      'src/components/search/SearchPage.tsx',
+      'src/components/home/SearchSection.tsx',
+    ]) {
+      expect(fs.readFileSync(path.join(ROOT, f), 'utf8').toLowerCase()).not.toContain('bestseller')
+    }
+    for (const f of [
+      'src/components/search/SearchResults.tsx',
+      'src/components/product/ProductCard.tsx',
+      'src/app/product/[slug]/ProductDetailClient.tsx',
+    ]) {
+      expect(fs.readFileSync(path.join(ROOT, f), 'utf8')).toContain('visibleBadge(')
+    }
+  })
+})
