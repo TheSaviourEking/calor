@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client'
+import { STATEMENT_DESCRIPTOR } from './src/lib/discretion'
 
 const prisma = new PrismaClient()
 
@@ -241,7 +242,7 @@ async function main() {
     },
     {
       question: 'Is my information private?',
-      answer: 'Absolutely. Your privacy is our top priority. We use discreet packaging with no external branding, and we never share your personal information with third parties. All transactions appear as "CAL" on your statement.',
+      answer: `We keep what others can see to a minimum: orders ship in plain packaging with no branding on the outside, and card payments show "${STATEMENT_DESCRIPTOR}" on your statement. Our privacy policy explains what we collect and why.`,
       category: 'privacy',
       intent: 'privacy',
       keywords: 'private,discreet,information,privacy',

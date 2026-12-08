@@ -187,7 +187,7 @@ const knowledgeEntries = [
     },
     {
         question: 'Are your products age-restricted?',
-        answer: 'Yes, you must be 18 or older to purchase from calo. We ask you to confirm you are an adult.',
+        answer: 'Yes. calo. is for adults: you must be at least 18, or the age of majority where you live. We ask you to confirm you are an adult before you pay; we do not check ID.',
         category: 'general',
         keywords: 'age,18,restricted,adult,age verification,minor',
         intent: 'general',
