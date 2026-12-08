@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Search, User, ShoppingBag, Menu, X, Heart, Radio, ChevronDown } from 'lucide-react'
+import { Search, User, ShoppingBag, Menu, X, Heart, ChevronDown } from 'lucide-react'
 import { useCartStore, useWishlistStore } from '@/stores'
 import SearchModal from './SearchModal'
 import Link from 'next/link'
@@ -9,12 +9,6 @@ import { usePathname } from 'next/navigation'
 
 const navLinks = [
   { label: 'Shop', href: '/shop', hasDropdown: true },
-  { label: 'Live', href: '/live', icon: Radio },
-  { label: 'Features', href: '/features' },
-  { label: 'Quiz', href: '/quiz' },
-  { label: 'Subscriptions', href: '/subscriptions' },
-  { label: 'Consultations', href: '/consultations' },
-  { label: 'Gifts', href: '/gifts' },
 ]
 
 const shopCategories = [

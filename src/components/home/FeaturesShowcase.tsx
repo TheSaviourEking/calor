@@ -1,10 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import {
-  Sparkles, Shield,
-  Video, Focus
-} from 'lucide-react'
+import { Sparkles, Shield } from 'lucide-react'
 
 const highlights = [
   {
@@ -12,18 +9,6 @@ const highlights = [
     title: 'Personalized Curation',
     description: 'Bespoke product suggestions tailored to your journey.',
     link: '/shop',
-  },
-  {
-    icon: Video,
-    title: 'Live Experiences',
-    description: 'Immersive demonstrations and exclusive broadcasts.',
-    link: '/live',
-  },
-  {
-    icon: Focus,
-    title: 'Virtual Try-On',
-    description: 'Experience products through augmented reality.',
-    link: '/experience',
   },
   {
     icon: Shield,
@@ -56,7 +41,7 @@ export default function FeaturesShowcase() {
         </div>
 
         {/* Feature Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-16">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto">
           {highlights.map((feature, index) => {
             const Icon = feature.icon
             const indexLabel = String(index + 1).padStart(2, '0')
@@ -87,16 +72,6 @@ export default function FeaturesShowcase() {
               </Link>
             )
           })}
-        </div>
-
-        {/* CTA */}
-        <div className="text-center">
-          <Link
-            href="/features"
-            className="inline-block border border-charcoal text-charcoal px-8 py-4 font-body text-sm tracking-wider uppercase transition-all duration-300 hover:bg-charcoal hover:text-cream"
-          >
-            Explore All Features
-          </Link>
         </div>
       </div>
     </section>
