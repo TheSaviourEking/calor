@@ -153,6 +153,29 @@ It never prints the values. To run the check by hand:
 ssh root@SERVER "su -s /bin/sh deploy -c 'sh /srv/calor-staging/current/deploy/staging/preflight.sh'"
 ```
 
+## Search indexing switch
+
+Production tells search engines to stay away until one line is in `/srv/calor/env`:
+`SEARCH_INDEXING=on`. Staging never takes it (its preflight refuses a file that has it). Nothing
+is rebuilt and no new code ships: the live release is restarted so it reads the new line.
+
+Turn indexing on:
+
+```sh
+ssh root@SERVER "printf '\nSEARCH_INDEXING=on\n' >> /srv/calor/env"
+ssh root@SERVER "su -s /bin/sh deploy -c 'cd /srv/calor/current && sh deploy/rollout.sh production \$(basename \$(pwd -P))'"
+```
+
+Turn it off again:
+
+```sh
+ssh root@SERVER "sed -i '/^SEARCH_INDEXING=/d' /srv/calor/env"
+```
+
+then run the second command above once more. Do not reuse the one-time setup command in section 8
+(it replaces the whole settings file), and do not use the GitHub workflow "Deploy Calor production"
+(it ships whatever is on `main`).
+
 ## 5. Timed jobs
 
 Four jobs run by themselves on production (not on staging). **The server's clock is UTC**, not
