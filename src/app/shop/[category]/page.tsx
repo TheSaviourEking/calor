@@ -4,6 +4,8 @@ import CategoryClient from "./CategoryClient";
 import Link from "next/link";
 import { serialise } from "@/lib/serialise";
 import { PUBLIC_IMAGE_SELECT } from '@/lib/photos/public-image'
+import type { Metadata } from "next";
+import { pageMetadata } from '@/lib/seo/metadata'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,6 +20,33 @@ async function getCategory(slug: string) {
       _count: { select: { products: true } },
     },
   });
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { category: slug } = await params;
+  const category = await db.category.findUnique({
+    where: { slug },
+    select: {
+      slug: true,
+      name: true,
+      description: true,
+      _count: { select: { products: { where: { published: true } } } },
+    },
+  });
+
+  if (!category) {
+    return { title: 'Category not found' };
+  }
+
+  // Neutral card: a category name in a chat preview says what someone was browsing (spec 8.3).
+  const metadata = pageMetadata({
+    path: `/shop/${category.slug}`,
+    title: category.name,
+    description: category.description || `${category.name} at calo. Sent in plain packaging.`,
+    card: 'neutral',
+  });
+  // An empty category stays a 200 for shoppers but is kept out of search (spec 6).
+  return category._count.products === 0 ? { ...metadata, robots: { index: false } } : metadata;
 }
 
 async function getProductsByCategory(categorySlug: string) {

@@ -7,7 +7,7 @@ import { serialise } from '@/lib/serialise'
 export const dynamic = 'force-dynamic'
 
 export const metadata = {
-  title: 'Smart Toys | calo.',
+  title: 'Smart Toys',
   description: 'Connect, control, and create personalized experiences with your smart toys',
 }
 

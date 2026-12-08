@@ -8,7 +8,7 @@ import { PUBLIC_IMAGE_SELECT } from '@/lib/photos/public-image'
 export const dynamic = 'force-dynamic'
 
 export const metadata = {
-  title: 'Manage Registry | calo.',
+  title: 'Manage Registry',
   description: 'Manage your gift registry.',
 }
 

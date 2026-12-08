@@ -1,5 +1,8 @@
 import { db } from '@/lib/db'
 import { notFound } from 'next/navigation'
+import type { Metadata } from 'next'
+import { pageMetadata } from '@/lib/seo/metadata'
+import { blogPostPath } from '@/lib/seo/site'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,6 +35,17 @@ interface BlogCategory {
   slug: string
   name: string
   _count: { posts: number }
+}
+
+// A separate lookup from getBlogPost, which also counts a view.
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params
+  const post = await db.blogPost.findUnique({
+    where: { slug, published: true },
+    select: { slug: true, title: true, excerpt: true },
+  })
+  if (!post) notFound()
+  return pageMetadata({ path: blogPostPath(post.slug), title: post.title, description: post.excerpt, card: 'full' })
 }
 
 async function getBlogPost(slug: string): Promise<BlogPost> {

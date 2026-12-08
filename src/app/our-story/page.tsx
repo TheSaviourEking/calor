@@ -1,5 +1,13 @@
 import ClientWrapper from '@/components/layout/ClientWrapper'
 import { STATEMENT_DESCRIPTOR } from '@/lib/discretion'
+import { pageMetadata } from '@/lib/seo/metadata'
+
+export const metadata = pageMetadata({
+  path: '/our-story',
+  title: 'Our story',
+  description: 'Why calo. exists, and how we keep your private life private.',
+  card: 'full',
+})
 
 export default function OurStoryPage() {
   return (

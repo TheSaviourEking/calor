@@ -1,10 +1,12 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import CookieConsent from "@/components/layout/CookieConsent";
 import AgeLine from "@/components/age/AgeLine";
 import { AGE_HEAD_SCRIPT } from "@/lib/age/head-script";
+import { SITE_URL } from "@/lib/seo/site";
+import { DEFAULT_OG_IMAGE, HOME_DESCRIPTION, NEUTRAL_SHARE, SITE_NAME } from "@/lib/seo/metadata";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
@@ -36,11 +38,10 @@ const dmSans = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "calo. — Intimacy & Wellness, Elevated",
-  description:
-    "An elevated destination for intimacy, wellness, and pleasure. Discreet shipping. Premium products. Pay by card, bank transfer, or crypto.",
-  keywords: ["calo.", "calo", "intimacy", "wellness", "pleasure", "discreet shipping"],
-  authors: [{ name: "calo." }],
+  metadataBase: new URL(SITE_URL),
+  title: { default: "calo.", template: "%s | calo." },
+  description: HOME_DESCRIPTION,
+  manifest: "/site.webmanifest",
   icons: {
     apple: "/apple-touch-icon.png",
     icon: [
@@ -59,21 +60,21 @@ export const metadata: Metadata = {
       },
     ],
   },
+  // Neutral and without a url: pages that are not INDEX inherit this card (spec 8.1, 8.3).
   openGraph: {
-    title: "calo. — Warmth lives here",
-    description:
-      "Intimacy & wellness, elevated. Curated products. Total discretion.",
-    url: "https://calo.one",
-    siteName: "calo.",
+    ...NEUTRAL_SHARE,
+    siteName: SITE_NAME,
     type: "website",
+    images: [DEFAULT_OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
-    title: "calo. — Warmth lives here",
-    description:
-      "Intimacy & wellness, elevated. Curated products. Total discretion.",
+    ...NEUTRAL_SHARE,
+    images: [DEFAULT_OG_IMAGE],
   },
 };
+
+export const viewport: Viewport = { themeColor: "#FAF8F5" };
 
 export default function RootLayout({
   children,
@@ -85,25 +86,6 @@ export default function RootLayout({
       <head>
         {/* Classic inline script: runs before first paint, so answered visitors never see the age line. */}
         <script data-cfasync="false" dangerouslySetInnerHTML={{ __html: AGE_HEAD_SCRIPT }} />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              '@context': 'https://schema.org',
-              '@type': 'Organization',
-              name: 'calo.',
-              url: 'https://calo.one',
-              logo: 'https://calo.one/android-chrome-512x512.png',
-              description: 'An elevated destination for intimacy, wellness, and pleasure.',
-              sameAs: [],
-              contactPoint: {
-                '@type': 'ContactPoint',
-                contactType: 'customer service',
-                url: 'https://calo.one/support',
-              },
-            }),
-          }}
-        />
       </head>
       <body
         className={`${cormorant.variable} ${dmSans.variable} antialiased bg-warm-white text-charcoal min-h-screen flex flex-col`}

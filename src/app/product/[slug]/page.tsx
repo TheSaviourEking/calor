@@ -15,6 +15,8 @@ interface PageProps {
 
 import { Metadata } from 'next';
 import { PUBLIC_IMAGE_SELECT } from '@/lib/photos/public-image'
+import { pageMetadata } from '@/lib/seo/metadata'
+import { isSearchExcludedCategory } from '@/lib/seo/route-policy'
 
 async function getProduct(slug: string) {
   return db.product.findUnique({
@@ -37,28 +39,34 @@ async function getProduct(slug: string) {
   });
 }
 
+/** The first `max` characters of `text`, cut back to the last whole word. */
+function cutAtWord(text: string, max: number): string {
+  const trimmed = text.trim()
+  if (trimmed.length <= max) return trimmed
+  const cut = trimmed.slice(0, max + 1)
+  const lastSpace = cut.lastIndexOf(' ')
+  return (lastSpace > 0 ? cut.slice(0, lastSpace) : trimmed.slice(0, max)).trimEnd()
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const product = await getProduct(slug);
 
   if (!product) {
-    return {
-      title: 'Product Not Found | Calōr',
-      description: 'The product you are looking for does not exist.',
-    };
+    return { title: 'Product not found' };
   }
 
-  const descriptionStr = product.shortDescription || (product.fullDescription ? product.fullDescription.substring(0, 160) : '');
-
-  return {
-    title: `${product.name} | Calōr`,
-    description: descriptionStr,
-    openGraph: {
-      title: `${product.name} | Calōr`,
-      description: descriptionStr,
-      images: product.images[0]?.url ? [{ url: product.images[0].url }] : [],
-    }
-  };
+  const metadata = pageMetadata({
+    path: `/product/${product.slug}`,
+    title: product.metaTitle || product.name,
+    description:
+      product.metaDescription || product.shortDescription || cutAtWord(product.fullDescription, 155),
+    card: 'neutral',
+  });
+  // Products in a category kept out of search are noindex too (spec 6).
+  return isSearchExcludedCategory(product.category.slug)
+    ? { ...metadata, robots: { index: false } }
+    : metadata;
 }
 
 async function getRelatedProducts(categoryId: string, excludeId: string) {

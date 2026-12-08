@@ -1,5 +1,13 @@
 import ClientWrapper from '@/components/layout/ClientWrapper'
 import { DISCRETION_COPY } from '@/lib/discretion'
+import { pageMetadata } from '@/lib/seo/metadata'
+
+export const metadata = pageMetadata({
+  path: '/legal/privacy',
+  title: 'Privacy policy',
+  description: 'What we collect, why we need it, and how we keep it private.',
+  card: 'full',
+})
 
 export default function PrivacyPage() {
   return (

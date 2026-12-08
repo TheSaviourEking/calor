@@ -1,5 +1,13 @@
 import ClientWrapper from '@/components/layout/ClientWrapper'
 import Link from 'next/link'
+import { pageMetadata } from '@/lib/seo/metadata'
+
+export const metadata = pageMetadata({
+  path: '/legal/cookies',
+  title: 'Cookie policy',
+  description: 'The cookies calo. uses, and what each one is for.',
+  card: 'full',
+})
 
 export default function CookiesPage() {
   return (
