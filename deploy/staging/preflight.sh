@@ -22,7 +22,9 @@ here=$(cd "$(dirname "$0")/.." && pwd -P)
 env_setup staging
 check_env_file
 # Staging is never indexable (the host check already says so); a stray switch is a mistake.
-if grep -Eq '^[[:space:]]*(export[[:space:]]+)?SEARCH_INDEXING[[:space:]]*=[[:space:]]*["'"'"']?on' "$env_file"; then
+# The value must be exactly on (bare, "on" or 'on'), then a space, a # or the end of the line:
+# =once or =online do not switch indexing on, so they are not refused here.
+if grep -Eq '^[[:space:]]*(export[[:space:]]+)?SEARCH_INDEXING[[:space:]]*=[[:space:]]*(on|"on"|'"'"'on'"'"')([[:space:]]|#|$)' "$env_file"; then
   refuse "SEARCH_INDEXING=on is for production only; remove it from $env_file"
 fi
 release=$(dirname "$here")
