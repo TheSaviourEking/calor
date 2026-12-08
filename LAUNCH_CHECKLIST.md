@@ -1,6 +1,6 @@
 # CALŌR — Launch Checklist
 
-> Partly out of date — README "Deployment" is the source of truth for how the app, realtime services and cron jobs are deployed.
+> Historical. Replaced by [deploy/README.md](./deploy/README.md) for hosting and deploying. Do not follow the hosting steps below.
 
 Complete deployment guide. Go through each section in order.
 
