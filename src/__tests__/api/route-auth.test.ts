@@ -263,7 +263,7 @@ const PUBLIC_HANDLERS: string[] = [
 
   // Catalogue and content GETs (public data only; some seed defaults when empty)
   'GET /api/blog', 'GET /api/bundles', 'GET /api/consultants', 'GET /api/exchange-rates',
-  'GET /api/flash-sales', 'GET /api/gift-wrapping', 'GET /api/packaging-photos', 'GET /api/pitch-deck',
+  'GET /api/flash-sales', 'GET /api/gift-wrapping', 'GET /api/packaging-photos',
   'GET /api/products/stock', 'GET /api/products/[id]/views', 'GET /api/quiz/questions',
   'GET /api/recommendations/product/[id]', 'GET /api/search', 'GET /api/size-guides',
   'GET /api/subscriptions/plans', 'GET /api/tickets/categories', 'GET /api/vip/tiers',
