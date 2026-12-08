@@ -318,6 +318,52 @@
   width: 100%;
 }
 
+/* ============================================================
+   AGE LINE
+   The <head> script sets html[data-adult] before paint for visitors who
+   already answered. Bottom-fixed elements add var(--age-line-offset).
+   --age-line-height: defaults per breakpoint; the line's client handler
+   replaces it with the measured height.
+   ============================================================ */
+
+:root {
+  --age-line-height: 85px; /* text above the controls */
+  --age-line-offset: var(--age-line-height);
+}
+
+@media (min-width: 640px) {
+  :root {
+    --age-line-height: 61px; /* one row */
+  }
+}
+
+html[data-adult] {
+  --age-line-offset: 0px;
+}
+
+html[data-adult] [data-age-line] {
+  display: none;
+}
+
+body {
+  padding-bottom: var(--age-line-offset);
+}
+
+@keyframes age-line-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+[data-age-line] {
+  animation: age-line-in 0.2s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-age-line] {
+    animation: none;
+  }
+}
+
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   *,

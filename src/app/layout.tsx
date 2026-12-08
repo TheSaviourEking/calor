@@ -3,6 +3,8 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import CookieConsent from "@/components/layout/CookieConsent";
+import AgeLine from "@/components/age/AgeLine";
+import { AGE_HEAD_SCRIPT } from "@/lib/age/head-script";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
@@ -81,6 +83,8 @@ export default function RootLayout({
   return (
     <html data-scroll-behavior="smooth" lang="en" suppressHydrationWarning>
       <head>
+        {/* Classic inline script: runs before first paint, so answered visitors never see the age line. */}
+        <script data-cfasync="false" dangerouslySetInnerHTML={{ __html: AGE_HEAD_SCRIPT }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -105,6 +109,7 @@ export default function RootLayout({
         className={`${cormorant.variable} ${dmSans.variable} antialiased bg-warm-white text-charcoal min-h-screen flex flex-col`}
       >
         {children}
+        <AgeLine />
         <Toaster position="bottom-center" />
         <CookieConsent />
         <Analytics />

@@ -293,7 +293,7 @@ export default function SupportChatClient() {
 
   // Minimized Chat (Floating Widget)
   return (
-    <div className="fixed bottom-6 right-6 z-50">
+    <div className="fixed bottom-[calc(1.5rem+var(--age-line-offset))] right-6 z-50">
       <button
         onClick={() => setIsMinimized(false)}
         className="flex items-center gap-3 px-4 py-3 bg-charcoal text-cream shadow-lg hover:bg-terracotta transition-colors"

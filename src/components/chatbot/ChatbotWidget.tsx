@@ -259,7 +259,7 @@ export default function ChatbotWidget() {
     return (
       <button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 w-14 h-14 bg-terracotta text-cream flex items-center justify-center shadow-lg hover:bg-terracotta-light transition-all duration-300 z-50 group hover:scale-105 active:scale-95"
+        className="fixed bottom-[calc(1.5rem+var(--age-line-offset))] right-6 w-14 h-14 bg-terracotta text-cream flex items-center justify-center shadow-lg hover:bg-terracotta-light transition-all duration-300 z-50 group hover:scale-105 active:scale-95"
         aria-label="Open chat"
         style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
       >
@@ -273,7 +273,7 @@ export default function ChatbotWidget() {
 
   return (
     <div
-      className="fixed bottom-6 right-6 w-[400px] max-w-[calc(100vw-48px)] bg-warm-white border border-sand shadow-xl z-50 flex flex-col max-h-[80vh]"
+      className="fixed bottom-[calc(1.5rem+var(--age-line-offset))] right-6 w-[400px] max-w-[calc(100vw-48px)] bg-warm-white border border-sand shadow-xl z-50 flex flex-col max-h-[80vh]"
       style={{
         animation: 'chatOpen 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94) both',
       }}
