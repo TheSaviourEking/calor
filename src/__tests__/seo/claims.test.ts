@@ -88,6 +88,11 @@ describe('untrue claims are gone from the source', () => {
     expect(src).toMatch(/no analytics or marketing cookies/i)
   })
 
+  it('the subscription plans carry no "Most Popular" label nothing backs', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'src/app/subscriptions/SubscriptionsClient.tsx'), 'utf8')
+    expect(src).not.toMatch(/Most Popular/i)
+  })
+
   it('src/app/education stays deleted', () => {
     expect(fs.existsSync(path.join(ROOT, 'src/app/education'))).toBe(false)
   })

@@ -311,21 +311,13 @@ export default function SubscriptionsClient() {
 
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {plans.map((plan) => {
-            const isPopular = plan.slug === 'intimacy-box'
             const isPremium = plan.slug === 'luxury-box'
             
             return (
               <div 
                 key={plan.id} 
-                className={`bg-warm-white border transition-colors ${
-                  isPopular ? 'border-terracotta' : 'border-sand hover:border-terracotta/50'
-                }`}
+                className="bg-warm-white border border-sand transition-colors hover:border-terracotta/50"
               >
-                {isPopular && (
-                  <div className="bg-terracotta text-cream px-3 py-1 font-body text-xs uppercase tracking-wider">
-                    Most Popular
-                  </div>
-                )}
                 {isPremium && (
                   <div className="bg-gold text-cream px-3 py-1 font-body text-xs uppercase tracking-wider">
                     Premium
@@ -370,11 +362,7 @@ export default function SubscriptionsClient() {
                   )}
 
                   <button 
-                    className={`w-full py-3 font-body text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-2 ${
-                      isPopular 
-                        ? 'bg-terracotta text-cream hover:bg-terracotta-light' 
-                        : 'bg-charcoal text-cream hover:bg-terracotta'
-                    }`}
+                    className="w-full py-3 font-body text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-2 bg-charcoal text-cream hover:bg-terracotta"
                     onClick={() => handleSubscribe(plan)}
                     disabled={subscribing && selectedPlan?.id === plan.id}
                   >
