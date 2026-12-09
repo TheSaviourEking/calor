@@ -170,7 +170,7 @@ bun run build:services  # Compile the support-chat and live-stream binaries to d
 
 ## Deployment
 
-Production is `calo.one`; staging is `staging.calo.one`. Both run on one server with Docker Compose behind Caddy: the web app (two copies), the support-chat and live-stream services, the database and Redis. GitHub builds each release and sends it to the server; staging deploys when `staging` is pushed, production only when started by hand.
+Production is `calo.one`; staging is `staging.calo.one`. Both run on one server with Docker Compose behind Caddy: the web app, the support-chat and live-stream services, the database and Redis. Production runs two copies of the web app, chat and stream services, so a deploy restarts one copy at a time; staging runs one copy of each. GitHub builds each release and sends it to the server; staging deploys when `staging` is pushed, production only when started by hand.
 
 The timed jobs (`/api/cron/*`) run from the server's crontab, listed in `deploy/calor-jobs.cron`.
 
