@@ -24,6 +24,7 @@ import Link from "next/link";
 import PrivacyReceipt from "@/components/checkout/PrivacyReceipt";
 import { packagingNotice } from "@/lib/discretion";
 import AdultConfirmInline from "@/components/age/AdultConfirmInline";
+import { isAdultConfirmed } from "@/lib/age/client";
 
 // Stripe public key (test mode)
 const stripePromise = loadStripe(
@@ -34,23 +35,11 @@ const stripePromise = loadStripe(
 // the buyer comes back and places the order again
 const PENDING_ORDER_KEY = "calor_checkout_order";
 
-// Refusals the previous unpaid order may cause by still holding the last stock, the gift card
-// balance, the loyalty points or the promo use. Only these are worth releasing it for and
-// trying once more; any other failure keeps it.
-const HELD_BY_PREVIOUS_ORDER = new Set([
-  "OUT_OF_STOCK",
-  "GIFT_CARD_INVALID",
-  "PROMO_INVALID",
-]);
-
 interface CreatedOrder {
   id: string;
   totalCents: number;
   status: string;
 }
-
-/** The new order, or null with the API's refusal code when there is one. */
-type CreateOrderResult = { order: CreatedOrder | null; code?: string };
 
 /** Release an unpaid order. A failure is fine: it may already be paid or cancelled. */
 function releaseOrder(id: string, guestEmail: string | null): Promise<void> {
@@ -311,10 +300,10 @@ export default function PaymentPage() {
     }
   }, [router]);
 
-  // Create the order; a failure sets the error (or asks the age question) and returns no order
+  // Create the order; a failure sets the error (or asks the age question) and returns null
   const createOrder = useCallback(
-    async (paymentMethod: string): Promise<CreateOrderResult> => {
-      if (!checkoutData) return { order: null };
+    async (paymentMethod: string): Promise<CreatedOrder | null> => {
+      if (!checkoutData) return null;
 
       try {
         const response = await fetch("/api/orders", {
@@ -352,17 +341,12 @@ export default function PaymentPage() {
         if (response.status === 403 && data.code === "AGE_CONFIRMATION_REQUIRED") {
           // Ask inline; confirming retries the order (see the banner below)
           setAgeRequired(true);
-          return { order: null, code: data.code };
+          return null;
         }
-        if (!response.ok) {
-          setError(data.error || "Failed to create order");
-          return {
-            order: null,
-            code: typeof data.code === "string" ? data.code : undefined,
-          };
-        }
+        if (!response.ok)
+          throw new Error(data.error || "Failed to create order");
 
-        return { order: data.order as CreatedOrder };
+        return data.order as CreatedOrder;
       } catch (err) {
         console.error("Order creation error:", err);
         setError(
@@ -370,7 +354,7 @@ export default function PaymentPage() {
             ? err.message
             : "Failed to create order. Please try again.",
         );
-        return { order: null };
+        return null;
       }
     },
     [checkoutData, items],
@@ -405,27 +389,26 @@ export default function PaymentPage() {
       // Create the order once; switching payment method reuses it
       let currentOrderId = orderId;
       if (!currentOrderId) {
-        // A reload or a trip back to shipping loses the order id. The previous
-        // unpaid order is released once the new one exists, so a refused
-        // attempt (age question, server error) does not give it up for nothing.
-        const releaseEmail = checkoutData.email || null;
-        let previousId = readPendingOrder();
-
-        let result = await createOrder(method);
-        if (
-          !result.order &&
-          previousId &&
-          result.code &&
-          HELD_BY_PREVIOUS_ORDER.has(result.code)
-        ) {
-          // The previous order may hold what this one needs: release it, try once more
-          await releaseOrder(previousId, releaseEmail);
-          writePendingOrder(null);
-          previousId = null;
-          setError(null);
-          result = await createOrder(method);
+        // Ask the age question before anything else: an unanswered question must not cost the
+        // buyer the unpaid order a previous visit left behind
+        if (!isAdultConfirmed()) {
+          setAgeRequired(true);
+          setIsProcessing(false);
+          return;
         }
-        const order = result.order;
+
+        // A reload or a trip back to shipping loses the order id: release the previous unpaid
+        // order FIRST. It still holds the buyer's loyalty points, gift card balance, promo use
+        // and stock, and pricing quietly gives the new order only what is left (a higher total).
+        // If the server still asks the age question (the answer expired since the check above),
+        // the previous order is already released; the buyer answers and a new one is created.
+        const previousId = readPendingOrder();
+        if (previousId) {
+          await releaseOrder(previousId, checkoutData.email || null);
+          writePendingOrder(null);
+        }
+
+        const order = await createOrder(method);
         if (!order) {
           setIsProcessing(false);
           return;
@@ -434,9 +417,6 @@ export default function PaymentPage() {
         currentOrderId = order.id;
         setOrderId(currentOrderId);
         writePendingOrder(currentOrderId);
-        if (previousId && previousId !== currentOrderId) {
-          void releaseOrder(previousId, releaseEmail);
-        }
         setOrderTotalCents(order.totalCents);
 
         // Fully covered by gift card or points: nothing left to pay

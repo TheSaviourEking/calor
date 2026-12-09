@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 
-// The payment page releases the unpaid order a previous visit left behind. It must only do so
-// once the new order exists, so a failed attempt (age question, server error) keeps it.
+// The payment page releases the unpaid order a previous visit left behind BEFORE creating the
+// new one: the old order still holds the buyer's loyalty points, gift card money, promo use and
+// stock, and pricing would silently give the new order less of them (a higher total). An
+// unanswered age question must not cost the buyer the old order, so it is asked first.
 
 const push = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
@@ -15,7 +17,19 @@ vi.mock('@stripe/react-stripe-js', () => ({
 }))
 vi.mock('@/components/checkout/PrivacyReceipt', () => ({ default: () => null }))
 vi.mock('@/components/age/AdultConfirmInline', () => ({
-  default: () => <div data-testid="age-confirm" />,
+  // Answering marks <html data-adult> like the real confirmAdult(), then hands back to the page
+  default: ({ onConfirmed }: { onConfirmed?: () => void }) => (
+    <button
+      type="button"
+      data-testid="age-confirm"
+      onClick={() => {
+        document.documentElement.setAttribute('data-adult', '')
+        onConfirmed?.()
+      }}
+    >
+      Yes, continue
+    </button>
+  ),
 }))
 vi.mock('@/stores', () => {
   const cart = {
@@ -33,7 +47,7 @@ import PaymentPage from '@/app/checkout/payment/page'
 
 const PENDING_ORDER_KEY = 'calor_checkout_order'
 
-const checkoutData = {
+const baseCheckoutData = {
   email: 'guest@example.com',
   firstName: 'A',
   lastName: 'B',
@@ -44,6 +58,9 @@ const checkoutData = {
   isGift: false,
   isAnonymousGift: false,
 }
+
+// What the checkout session returns; a test may add points, a gift card or a promo
+let checkoutData: Record<string, unknown> = baseCheckoutData
 
 type OrderReply = { status: number; body: unknown }
 let orderReplies: OrderReply[] = []
@@ -59,6 +76,9 @@ beforeEach(() => {
   push.mockReset()
   sessionStorage.clear()
   sessionStorage.setItem('calor_checkout_sid', 'sid-1')
+  // The buyer has answered the age question unless a test says otherwise
+  document.documentElement.setAttribute('data-adult', '')
+  checkoutData = baseCheckoutData
   orderReplies = []
   fetchMock.mockReset()
   fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
@@ -80,6 +100,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  document.documentElement.removeAttribute('data-adult')
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -91,62 +112,75 @@ async function placeOrder() {
 
 const newOrder = { order: { id: 'new-order', totalCents: 3200, status: 'PENDING' } }
 
+const callIndex = (call: unknown[]) => fetchMock.mock.calls.indexOf(call)
+
 describe('payment page: the previous unpaid order', () => {
-  it('is kept when the order is refused for the age question', async () => {
+  it('is released before the new order is created, so its points and gift card money come back first', async () => {
+    checkoutData = {
+      ...baseCheckoutData,
+      loyaltyPointsUsed: 2000,
+      loyaltyDiscountCents: 2000,
+      giftCardId: 'gc-1',
+      giftCardAppliedCents: 1000,
+    }
+    sessionStorage.setItem(PENDING_ORDER_KEY, 'old-order')
+    orderReplies = [{ status: 201, body: newOrder }]
+    await placeOrder()
+    await waitFor(() => expect(orderPosts()).toHaveLength(1))
+    expect(cancelCalls()).toHaveLength(1)
+    expect(String(cancelCalls()[0][0])).toBe('/api/orders/old-order/cancel')
+    expect(callIndex(cancelCalls()[0])).toBeLessThan(callIndex(orderPosts()[0]))
+    await waitFor(() => expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('new-order'))
+  })
+
+  it('is kept, and no order is created, while the age question is unanswered', async () => {
+    document.documentElement.removeAttribute('data-adult')
+    sessionStorage.setItem(PENDING_ORDER_KEY, 'old-order')
+    orderReplies = [{ status: 201, body: newOrder }]
+    await placeOrder()
+    expect(await screen.findByTestId('age-confirm')).toBeInTheDocument()
+    expect(orderPosts()).toHaveLength(0)
+    expect(cancelCalls()).toHaveLength(0)
+    expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('old-order')
+  })
+
+  it('is released and then the new order created once the age question is answered', async () => {
+    document.documentElement.removeAttribute('data-adult')
+    sessionStorage.setItem(PENDING_ORDER_KEY, 'old-order')
+    orderReplies = [{ status: 201, body: newOrder }]
+    await placeOrder()
+    fireEvent.click(await screen.findByTestId('age-confirm'))
+    await waitFor(() => expect(orderPosts()).toHaveLength(1))
+    expect(cancelCalls()).toHaveLength(1)
+    expect(callIndex(cancelCalls()[0])).toBeLessThan(callIndex(orderPosts()[0]))
+    await waitFor(() => expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('new-order'))
+    expect(screen.queryByTestId('age-confirm')).toBeNull()
+  })
+
+  it('asks the age question when the server still requires it', async () => {
     sessionStorage.setItem(PENDING_ORDER_KEY, 'old-order')
     orderReplies = [{ status: 403, body: { code: 'AGE_CONFIRMATION_REQUIRED', error: 'Confirm' } }]
     await placeOrder()
     expect(await screen.findByTestId('age-confirm')).toBeInTheDocument()
     expect(orderPosts()).toHaveLength(1)
-    expect(cancelCalls()).toHaveLength(0)
-    expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('old-order')
   })
 
-  it('is kept when creating the new order fails', async () => {
+  it('is not retried: a refusal of the new order is shown', async () => {
     sessionStorage.setItem(PENDING_ORDER_KEY, 'old-order')
-    orderReplies = [{ status: 500, body: { error: 'Failed to create order' } }]
-    await placeOrder()
-    expect(await screen.findByText('Failed to create order')).toBeInTheDocument()
-    expect(orderPosts()).toHaveLength(1)
-    expect(cancelCalls()).toHaveLength(0)
-    expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('old-order')
-  })
-
-  it('is cancelled after the new order is created, and the new one is remembered', async () => {
-    sessionStorage.setItem(PENDING_ORDER_KEY, 'old-order')
-    orderReplies = [{ status: 201, body: newOrder }]
-    await placeOrder()
-    await waitFor(() => expect(cancelCalls()).toHaveLength(1))
-    expect(String(cancelCalls()[0][0])).toBe('/api/orders/old-order/cancel')
-    const orderIndex = fetchMock.mock.calls.indexOf(orderPosts()[0])
-    const cancelIndex = fetchMock.mock.calls.indexOf(cancelCalls()[0])
-    expect(cancelIndex).toBeGreaterThan(orderIndex)
-    await waitFor(() => expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('new-order'))
-  })
-
-  it.each(['OUT_OF_STOCK', 'GIFT_CARD_INVALID', 'PROMO_INVALID'])(
-    'is released and the order retried once when it may hold what the new one needs (%s)',
-    async (code) => {
-      sessionStorage.setItem(PENDING_ORDER_KEY, 'old-order')
-      orderReplies = [
-        { status: 400, body: { code, error: 'Held by the old order' } },
-        { status: 201, body: newOrder },
-      ]
-      await placeOrder()
-      await waitFor(() => expect(orderPosts()).toHaveLength(2))
-      expect(cancelCalls()).toHaveLength(1)
-      const cancelIndex = fetchMock.mock.calls.indexOf(cancelCalls()[0])
-      expect(cancelIndex).toBeGreaterThan(fetchMock.mock.calls.indexOf(orderPosts()[0]))
-      expect(cancelIndex).toBeLessThan(fetchMock.mock.calls.indexOf(orderPosts()[1]))
-      await waitFor(() => expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('new-order'))
-      expect(screen.queryByText('Held by the old order')).toBeNull()
-    },
-  )
-
-  it('without a previous order, a stock failure is shown and not retried', async () => {
-    orderReplies = [{ status: 400, body: { code: 'OUT_OF_STOCK', error: 'Thing just sold out' } }]
+    orderReplies = [
+      { status: 400, body: { code: 'OUT_OF_STOCK', error: 'Thing just sold out' } },
+      { status: 201, body: newOrder },
+    ]
     await placeOrder()
     expect(await screen.findByText('Thing just sold out')).toBeInTheDocument()
+    expect(orderPosts()).toHaveLength(1)
+    expect(cancelCalls()).toHaveLength(1)
+  })
+
+  it('without a previous order, nothing is released', async () => {
+    orderReplies = [{ status: 201, body: newOrder }]
+    await placeOrder()
+    await waitFor(() => expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('new-order'))
     expect(orderPosts()).toHaveLength(1)
     expect(cancelCalls()).toHaveLength(0)
   })
