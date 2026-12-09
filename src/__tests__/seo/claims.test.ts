@@ -143,13 +143,16 @@ describe('bestseller claim helper', () => {
     ]) {
       expect(fs.readFileSync(path.join(ROOT, f), 'utf8').toLowerCase()).not.toContain('bestseller')
     }
-    expect(fs.readFileSync(path.join(ROOT, 'src/components/search/SearchResults.tsx'), 'utf8')).toContain('visibleBadge(')
-    // shownBadge (src/lib/badges.ts) wraps visibleBadge; badges.test.tsx renders both.
+    // shownBadge (src/lib/badges.ts) wraps visibleBadge; badges.test.tsx renders both. Every
+    // badge site uses it, with no inline badge pattern or colour table of its own.
     for (const f of [
       'src/components/product/ProductCard.tsx',
       'src/app/product/[slug]/ProductDetailClient.tsx',
+      'src/components/search/SearchResults.tsx',
     ]) {
-      expect(fs.readFileSync(path.join(ROOT, f), 'utf8')).toContain('shownBadge(')
+      const src = fs.readFileSync(path.join(ROOT, f), 'utf8')
+      expect(src).toContain('shownBadge(')
+      expect(src).not.toMatch(/visibleBadge\(|badgeStyles/)
     }
   })
 })
