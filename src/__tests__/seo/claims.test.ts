@@ -81,6 +81,13 @@ describe('untrue claims are gone from the source', () => {
     expect(src).not.toMatch(/calor_cart|calor_wishlist|calor_locale|theme_preference/)
   })
 
+  it('the cookie policy claims no preference, analytics or marketing cookies', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'src/app/legal/cookies/page.tsx'), 'utf8')
+    expect(src).not.toMatch(/Preference Cookies|Analytics Cookies|Marketing Cookies/)
+    expect(src).not.toMatch(/understanding how you use our site|remember your bag/i)
+    expect(src).toMatch(/no analytics or marketing cookies/i)
+  })
+
   it('src/app/education stays deleted', () => {
     expect(fs.existsSync(path.join(ROOT, 'src/app/education'))).toBe(false)
   })
