@@ -11,6 +11,7 @@ export type OrderPricingErrorCode =
   | 'OUT_OF_STOCK'
   | 'PROMO_INVALID'
   | 'GIFT_CARD_INVALID'
+  | 'POINTS_UNAVAILABLE'
   | 'INVALID_QUANTITY'
 
 export class OrderPricingError extends Error {
@@ -170,15 +171,17 @@ export function priceOrder(input: PriceOrderInput): PricedOrder {
 
   let remainingCents = subtotalCents + shippingCents + wrappingCents - promoDiscountCents
 
-  // 1 point = 1 cent
-  const pointsUsed = Math.max(
-    0,
-    Math.min(
-      nonNegativeInt(input.loyaltyPointsRequested),
-      nonNegativeInt(input.loyaltyPointsAvailable),
-      remainingCents
+  // 1 point = 1 cent. What the buyer asked for is used in full or the order is refused: a
+  // smaller balance (for example points still held by an earlier unpaid order) must never
+  // quietly raise the total. Only "more than is left to pay" is trimmed.
+  const pointsUsed = Math.max(0, Math.min(nonNegativeInt(input.loyaltyPointsRequested), remainingCents))
+  const pointsAvailable = nonNegativeInt(input.loyaltyPointsAvailable)
+  if (pointsUsed > pointsAvailable) {
+    throw new OrderPricingError(
+      'POINTS_UNAVAILABLE',
+      `You have ${pointsAvailable.toLocaleString('en-US')} loyalty points now, fewer than this order uses. Go back to checkout and change how many points you use.`
     )
-  )
+  }
   remainingCents -= pointsUsed
 
   let giftCardDiscountCents = 0
@@ -189,7 +192,14 @@ export function priceOrder(input: PriceOrderInput): PricedOrder {
     if (!card || expired || card.balanceCents <= 0) {
       throw new OrderPricingError('GIFT_CARD_INVALID', 'This gift card cannot be used')
     }
-    giftCardDiscountCents = Math.min(giftCardRequestedCents, card.balanceCents, remainingCents)
+    // Same rule as points: the amount asked for, or a refusal, never a quiet top-up
+    giftCardDiscountCents = Math.min(giftCardRequestedCents, remainingCents)
+    if (giftCardDiscountCents > card.balanceCents) {
+      throw new OrderPricingError(
+        'GIFT_CARD_INVALID',
+        `Your gift card has $${(card.balanceCents / 100).toFixed(2)} left now, less than this order uses. Go back to checkout, remove the card and apply it again.`
+      )
+    }
     remainingCents -= giftCardDiscountCents
   }
 

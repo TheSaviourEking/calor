@@ -117,6 +117,14 @@ export async function cancelOrderAndRelease(orderId: string, paymentRef?: string
       })
     }
 
+    // Give the promo code's use back, so a single-use code works on the buyer's next order
+    if (order.promotionId) {
+      await tx.promotion.updateMany({
+        where: { id: order.promotionId, usageCount: { gt: 0 } },
+        data: { usageCount: { decrement: 1 } },
+      })
+    }
+
     // Return only the points that were actually deducted (negative rows)
     const pointRedemptions = await tx.loyaltyTransaction.findMany({
       where: { orderId, type: 'redemption' },

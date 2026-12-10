@@ -177,7 +177,7 @@ export async function POST(request: NextRequest) {
             },
           })
           if (spent.count !== 1) {
-            throw new OrderPricingError('PROMO_INVALID', 'Your loyalty points balance changed. Please review your order.')
+            throw new OrderPricingError('POINTS_UNAVAILABLE', 'Your loyalty points were just used elsewhere. Go back to checkout and change how many points you use.')
           }
         }
 
@@ -225,6 +225,7 @@ export async function POST(request: NextRequest) {
             recipientEmail: data.isGift && data.isAnonymousGift ? data.recipientEmail ?? null : null,
             loyaltyPointsEarned,
             loyaltyPointsUsed: priced.pointsUsed,
+            promotionId: promotion?.id ?? null,
             items: {
               create: priced.lines.map((line) => ({
                 productId: line.productId,

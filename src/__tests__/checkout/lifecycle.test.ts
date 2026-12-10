@@ -10,6 +10,7 @@ const { db, tx, sendOrderConfirmation, sendBankTransferInstructions } = vi.hoist
     loyaltyTransaction: { findMany: vi.fn(), create: vi.fn() },
     giftCardTransaction: { findMany: vi.fn(), create: vi.fn() },
     giftCard: { update: vi.fn() },
+    promotion: { updateMany: vi.fn() },
   }
   const db = {
     order: { updateMany: vi.fn(), findUnique: vi.fn() },
@@ -183,6 +184,30 @@ describe('cancelOrderAndRelease', () => {
     })
   })
 
+  it('gives the promo code use back, never below zero', async () => {
+    tx.order.updateMany.mockResolvedValue({ count: 1 })
+    tx.order.findUnique.mockResolvedValue({ ...cancelled, promotionId: 'promo_1' })
+    tx.loyaltyTransaction.findMany.mockResolvedValue([])
+    tx.giftCardTransaction.findMany.mockResolvedValue([])
+
+    expect(await cancelOrderAndRelease('ord_1')).toBe(true)
+    expect(tx.promotion.updateMany).toHaveBeenCalledTimes(1)
+    expect(tx.promotion.updateMany).toHaveBeenCalledWith({
+      where: { id: 'promo_1', usageCount: { gt: 0 } },
+      data: { usageCount: { decrement: 1 } },
+    })
+  })
+
+  it('touches no promo when the order used none', async () => {
+    tx.order.updateMany.mockResolvedValue({ count: 1 })
+    tx.order.findUnique.mockResolvedValue({ ...cancelled, promotionId: null })
+    tx.loyaltyTransaction.findMany.mockResolvedValue([])
+    tx.giftCardTransaction.findMany.mockResolvedValue([])
+
+    expect(await cancelOrderAndRelease('ord_1')).toBe(true)
+    expect(tx.promotion.updateMany).not.toHaveBeenCalled()
+  })
+
   it('releases nothing when the order is no longer pending', async () => {
     tx.order.updateMany.mockResolvedValue({ count: 0 })
 
@@ -190,6 +215,7 @@ describe('cancelOrderAndRelease', () => {
     expect(tx.order.findUnique).not.toHaveBeenCalled()
     expect(tx.variant.updateMany).not.toHaveBeenCalled()
     expect(tx.product.update).not.toHaveBeenCalled()
+    expect(tx.promotion.updateMany).not.toHaveBeenCalled()
   })
 
   it('refunds nothing when no points were actually redeemed', async () => {
