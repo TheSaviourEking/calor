@@ -176,6 +176,30 @@ describe('POST /api/orders', () => {
     expect((await res.json()).code).toBe('PROMO_INVALID')
   })
 
+  it('records the promo code on the order, so cancelling it can give the use back', async () => {
+    const now = Date.now()
+    db.promotion.findUnique.mockResolvedValue({
+      id: 'promo_1',
+      type: 'fixed',
+      value: 500,
+      isActive: true,
+      startsAt: new Date(now - 86_400_000),
+      endsAt: new Date(now + 86_400_000),
+      usageLimit: 1,
+      usageCount: 0,
+      minOrderCents: null,
+      maxDiscountCents: null,
+    })
+    const res = await post({ ...body, guestEmail: 'guest@example.com', promoCodeId: 'promo_1' })
+    expect(res.status).toBe(200)
+    expect(tx.order.create.mock.calls[0][0].data.promotionId).toBe('promo_1')
+  })
+
+  it('records no promo code when none was used', async () => {
+    await post({ ...body, guestEmail: 'guest@example.com' })
+    expect(tx.order.create.mock.calls[0][0].data.promotionId).toBeNull()
+  })
+
   it('creates a normal order as PENDING and sends no confirmation yet', async () => {
     const res = await post({ ...body, guestEmail: 'guest@example.com' })
     const json = await res.json()
