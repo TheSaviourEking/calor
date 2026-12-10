@@ -1,6 +1,6 @@
 import { REVIEW_AUTHOR_SELECT, toPublicReview } from '@/lib/reviews/public-review';
 import { db } from "@/lib/db";
-import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import ClientWrapper from "@/components/layout/ClientWrapper";
 import ProductDetailClient from "./ProductDetailClient";
 import { serialise } from "@/lib/serialise";
@@ -15,13 +15,17 @@ interface PageProps {
 
 import { Metadata } from 'next';
 import { PUBLIC_IMAGE_SELECT } from '@/lib/photos/public-image'
+import { pageMetadata } from '@/lib/seo/metadata'
+import { isSearchExcludedCategory } from '@/lib/seo/route-policy'
+import { buildBreadcrumbs, buildProductJsonLd, cutAtWord } from '@/lib/seo/structured-data'
+import { JsonLd } from '@/lib/seo/json-ld'
 
 async function getProduct(slug: string) {
   return db.product.findUnique({
     where: { slug, published: true },
     include: {
       category: true,
-      variants: true,
+      variants: { orderBy: { id: 'asc' } },
       images: { orderBy: { sortOrder: "asc" }, select: PUBLIC_IMAGE_SELECT },
       videos: {
         where: { isActive: true },
@@ -41,24 +45,22 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   const product = await getProduct(slug);
 
-  if (!product) {
-    return {
-      title: 'Product Not Found | Calōr',
-      description: 'The product you are looking for does not exist.',
-    };
-  }
+  if (!product) notFound();
 
-  const descriptionStr = product.shortDescription || (product.fullDescription ? product.fullDescription.substring(0, 160) : '');
-
-  return {
-    title: `${product.name} | Calōr`,
-    description: descriptionStr,
-    openGraph: {
-      title: `${product.name} | Calōr`,
-      description: descriptionStr,
-      images: product.images[0]?.url ? [{ url: product.images[0].url }] : [],
-    }
-  };
+  const metadata = pageMetadata({
+    path: `/product/${product.slug}`,
+    title: product.metaTitle || product.name,
+    // Trimmed first, so a whitespace-only field falls through to the next one.
+    description:
+      product.metaDescription?.trim() ||
+      product.shortDescription.trim() ||
+      cutAtWord(product.fullDescription, 155),
+    card: 'neutral',
+  });
+  // Products in a category kept out of search are noindex too (spec 6).
+  return isSearchExcludedCategory(product.category.slug)
+    ? { ...metadata, robots: { index: false } }
+    : metadata;
 }
 
 async function getRelatedProducts(categoryId: string, excludeId: string) {
@@ -135,25 +137,7 @@ export default async function ProductPage({ params }: PageProps) {
   const { slug } = await params;
   const product = await getProduct(slug);
 
-  if (!product) {
-    return (
-      <ClientWrapper>
-        <div className="min-h-screen pt-20 flex items-center justify-center">
-          <div className="text-center">
-            <h1 className="font-display text-charcoal text-2xl mb-4">
-              Product not found
-            </h1>
-            <Link
-              href="/shop"
-              className="font-body text-terracotta hover:underline"
-            >
-              Browse all products
-            </Link>
-          </div>
-        </div>
-      </ClientWrapper>
-    );
-  }
+  if (!product) notFound();
 
   const [relatedProducts, packagingPhotos, reviewsData] = await Promise.all([
     getRelatedProducts(product.categoryId, product.id),
@@ -161,38 +145,26 @@ export default async function ProductPage({ params }: PageProps) {
     getReviews(product.id),
   ]);
 
-  const price = product.variants[0]?.price || 0
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'Product',
-    name: product.name,
-    description: product.shortDescription || product.fullDescription?.substring(0, 300),
-    image: product.images.map(img => img.url),
-    sku: product.variants[0]?.sku,
-    brand: { '@type': 'Brand', name: 'CALOR' },
-    offers: {
-      '@type': 'Offer',
-      price: (price / 100).toFixed(2),
-      priceCurrency: 'USD',
-      availability: product.inventoryCount > 0
-        ? 'https://schema.org/InStock'
-        : 'https://schema.org/OutOfStock',
+  const productLd = buildProductJsonLd({
+    ...product,
+    variant: product.variants[0] ?? null,
+    approvedReviews: {
+      count: reviewsData.summary.totalReviews,
+      average: reviewsData.summary.averageRating,
     },
-    ...(reviewsData.summary.totalReviews > 0 && {
-      aggregateRating: {
-        '@type': 'AggregateRating',
-        ratingValue: reviewsData.summary.averageRating.toFixed(1),
-        reviewCount: reviewsData.summary.totalReviews,
-      },
-    }),
-  }
+  })
+  // Mirrors the visible trail in ProductDetailClient.
+  const breadcrumbsLd = buildBreadcrumbs([
+    { name: 'Home', path: '/' },
+    { name: 'Shop', path: '/shop' },
+    { name: product.category.name, path: `/shop/${product.category.slug}` },
+    { name: product.name },
+  ])
 
   return (
     <ClientWrapper>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
+      {productLd && <JsonLd data={productLd} />}
+      <JsonLd data={breadcrumbsLd} />
       <ProductDetailClient
         product={serialise(product)}
         relatedProducts={serialise(relatedProducts)}

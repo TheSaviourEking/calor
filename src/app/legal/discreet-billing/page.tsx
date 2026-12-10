@@ -2,9 +2,17 @@ import ClientWrapper from '@/components/layout/ClientWrapper'
 import { Shield, Package, CreditCard, Lock } from 'lucide-react'
 import { DISCRETION_COPY } from '@/lib/discretion'
 import { getBankDetails } from '@/lib/payments/methods'
+import { pageMetadata } from '@/lib/seo/metadata'
 
 // Reads SHIP_FROM_NAME and BANK_TRANSFER_DETAILS, so render per request
 export const dynamic = 'force-dynamic'
+
+export const metadata = pageMetadata({
+  path: '/legal/discreet-billing',
+  title: 'Discreet billing',
+  description: 'What your card statement and your parcel show, and what they never show.',
+  card: 'full',
+})
 
 export default function DiscreetBillingPage() {
   // Assumes one account name across regions (the DEFAULT entry)

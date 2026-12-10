@@ -2,7 +2,7 @@ import { Metadata } from 'next'
 import AdminChangelogClient from './AdminChangelogClient'
 
 export const metadata: Metadata = {
-  title: 'Development Changelog | calo. Admin',
+  title: 'Development Changelog',
   description: 'Full technical changelog for calo. platform development.',
 }
 

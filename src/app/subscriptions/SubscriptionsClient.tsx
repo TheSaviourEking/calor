@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import AdultConfirmInline from '@/components/age/AdultConfirmInline'
 import { format } from 'date-fns'
 import { 
   Gift, Check, Star, ChevronRight, Loader2, Package, 
@@ -44,6 +45,7 @@ export default function SubscriptionsClient() {
   const [subscribing, setSubscribing] = useState(false)
   const [showSuccess, setShowSuccess] = useState(false)
   const [managingBilling, setManagingBilling] = useState(false)
+  const [ageRequiredFor, setAgeRequiredFor] = useState<SubscriptionPlan | null>(null)
 
   useEffect(() => {
     fetchPlans()
@@ -108,6 +110,10 @@ export default function SubscriptionsClient() {
       })
       
       const data = await res.json()
+      if (res.status === 403 && data.code === 'AGE_CONFIRMATION_REQUIRED') {
+        setAgeRequiredFor(plan)
+        return
+      }
       if (data.checkoutUrl) {
         window.location.href = data.checkoutUrl
       }
@@ -305,21 +311,13 @@ export default function SubscriptionsClient() {
 
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {plans.map((plan) => {
-            const isPopular = plan.slug === 'intimacy-box'
             const isPremium = plan.slug === 'luxury-box'
             
             return (
               <div 
                 key={plan.id} 
-                className={`bg-warm-white border transition-colors ${
-                  isPopular ? 'border-terracotta' : 'border-sand hover:border-terracotta/50'
-                }`}
+                className="bg-warm-white border border-sand transition-colors hover:border-terracotta/50"
               >
-                {isPopular && (
-                  <div className="bg-terracotta text-cream px-3 py-1 font-body text-xs uppercase tracking-wider">
-                    Most Popular
-                  </div>
-                )}
                 {isPremium && (
                   <div className="bg-gold text-cream px-3 py-1 font-body text-xs uppercase tracking-wider">
                     Premium
@@ -350,12 +348,21 @@ export default function SubscriptionsClient() {
                     ))}
                   </div>
 
+                  {ageRequiredFor?.id === plan.id && (
+                    <div className="mb-4">
+                      <AdultConfirmInline
+                        message="calo. is for adults. Confirm to subscribe."
+                        onConfirmed={() => {
+                          const target = ageRequiredFor
+                          setAgeRequiredFor(null)
+                          if (target) handleSubscribe(target)
+                        }}
+                      />
+                    </div>
+                  )}
+
                   <button 
-                    className={`w-full py-3 font-body text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-2 ${
-                      isPopular 
-                        ? 'bg-terracotta text-cream hover:bg-terracotta-light' 
-                        : 'bg-charcoal text-cream hover:bg-terracotta'
-                    }`}
+                    className="w-full py-3 font-body text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-2 bg-charcoal text-cream hover:bg-terracotta"
                     onClick={() => handleSubscribe(plan)}
                     disabled={subscribing && selectedPlan?.id === plan.id}
                   >

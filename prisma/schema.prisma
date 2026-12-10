@@ -242,6 +242,9 @@ model Order {
   // Loyalty
   loyaltyPointsEarned Int    @default(0)
   loyaltyPointsUsed   Int    @default(0)
+  // The promo code this order used, so cancelling it gives the use back
+  promotionId     String?
+  promotion       Promotion?  @relation(fields: [promotionId], references: [id], onDelete: SetNull)
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
   // Phase 3 relation
@@ -564,6 +567,7 @@ model Promotion {
   appliesTo   String?  // JSON: product IDs or category IDs this applies to
   isFlashSale Boolean  @default(false)
   flashSalePrice Int?  // Flash sale specific price
+  orders      Order[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }

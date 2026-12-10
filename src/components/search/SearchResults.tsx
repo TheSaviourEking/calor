@@ -1,5 +1,6 @@
 'use client'
 
+import { shownBadge } from '@/lib/badges'
 import { useState } from 'react'
 import { Grid, List, ArrowUpDown, Loader2, Sparkles, Star } from 'lucide-react'
 import ProductPhoto from '@/components/product/ProductPhoto'
@@ -66,6 +67,13 @@ const SORT_OPTIONS = [
   { value: 'name-asc', label: 'Name: A-Z' },
 ]
 
+/** A result's badge through the shared shownBadge rules (bestseller never shows); sizing from the caller. */
+function ResultBadge({ badge, className }: { badge: string | null; className: string }) {
+  const shown = shownBadge(badge)
+  if (!shown) return null
+  return <span className={`${className} ${shown.className}`}>{shown.label}</span>
+}
+
 export default function SearchResults({
   results,
   loading = false,
@@ -103,13 +111,6 @@ export default function SearchResults({
   const handleWishlistToggle = (productId: string) => {
     toggleItem(productId)
     toast.success(isInWishlist(productId) ? 'Removed from wishlist' : 'Added to wishlist')
-  }
-
-  const badgeStyles: Record<string, string> = {
-    'bestseller': 'bg-terracotta text-cream',
-    'new': 'bg-charcoal text-cream',
-    'sale': 'bg-ember text-cream',
-    'editors-pick': 'bg-gold text-charcoal',
   }
 
   if (loading) {
@@ -249,11 +250,10 @@ export default function SearchResults({
                 )}
 
                 {/* Badge */}
-                {product.badge && (
-                  <span className={`absolute top-3 left-3 px-3 py-1 text-xs font-body uppercase tracking-wider ${badgeStyles[product.badge] || 'bg-charcoal text-cream'}`}>
-                    {product.badge.replace('-', ' ')}
-                  </span>
-                )}
+                <ResultBadge
+                  badge={product.badge}
+                  className="absolute top-3 left-3 px-3 py-1 text-xs font-body uppercase tracking-wider"
+                />
 
                 {/* Fit Type Badge */}
                 {product.fitType && product.fitType !== 'true_to_size' && (
@@ -350,11 +350,10 @@ export default function SearchResults({
                     <span className="font-display text-charcoal/10 text-2xl">{product.name.charAt(0)}</span>
                   </div>
                 )}
-                {product.badge && (
-                  <span className={`absolute top-1 left-1 px-1.5 py-0.5 text-[0.6rem] font-body uppercase tracking-wider ${badgeStyles[product.badge] || 'bg-charcoal text-cream'}`}>
-                    {product.badge.replace('-', ' ')}
-                  </span>
-                )}
+                <ResultBadge
+                  badge={product.badge}
+                  className="absolute top-1 left-1 px-1.5 py-0.5 text-[0.6rem] font-body uppercase tracking-wider"
+                />
               </Link>
 
               {/* Info */}

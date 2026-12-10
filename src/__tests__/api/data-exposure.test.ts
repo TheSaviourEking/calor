@@ -220,7 +220,7 @@ describe('public names', () => {
     db.giftRegistry.findUnique.mockResolvedValue(row)
     const { generateMetadata } = await import('@/app/registry/[slug]/page')
     const meta = await generateMetadata({ params: Promise.resolve({ slug: 's' }) })
-    expect(meta.title).toBe('Gift Registry | calo.')
+    expect(meta.title).toBe('Gift Registry')
     expect(JSON.stringify(meta)).not.toMatch(/Ada|secret/)
 
     db.giftRegistry.findUnique.mockResolvedValue({ ...row, isPublic: true })

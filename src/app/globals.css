@@ -4,7 +4,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  /* CALŌR Brand Colors */
+  /* calo. Brand Colors */
   --color-warm-white: #FAF8F5;
   --color-cream: #F7F2EC;
   --color-sand: #E8DDD0;
@@ -108,7 +108,7 @@
 }
 
 /* ============================================================
-   CALŌR ANIMATIONS
+   calo. ANIMATIONS
    ============================================================ */
 
 /* Marquee scroll */
@@ -316,6 +316,59 @@
 .hover-bar-grow:hover::after,
 .group:hover .hover-bar-grow::after {
   width: 100%;
+}
+
+/* ============================================================
+   AGE LINE
+   The <head> script sets html[data-adult] before paint for visitors who
+   already answered. Bottom-fixed elements add var(--age-line-offset).
+   --age-line-height: defaults per breakpoint; the line's client handler
+   replaces it with the measured height.
+   ============================================================ */
+
+:root {
+  --age-line-height: 85px; /* text above the controls */
+  --age-line-offset: var(--age-line-height);
+}
+
+@media (min-width: 640px) {
+  :root {
+    --age-line-height: 61px; /* one row */
+  }
+}
+
+html[data-adult] {
+  --age-line-offset: 0px;
+}
+
+html[data-adult] [data-age-line] {
+  display: none;
+}
+
+body {
+  padding-bottom: var(--age-line-offset);
+}
+
+/* After Yes the line hides and its handler hands focus to <main> (tabindex=-1, never in the
+   tab order). That focus comes from script, so it shows no ring. */
+main[tabindex="-1"]:focus,
+main[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
+@keyframes age-line-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+[data-age-line] {
+  animation: age-line-in 0.2s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-age-line] {
+    animation: none;
+  }
 }
 
 /* Reduced motion */

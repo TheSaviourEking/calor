@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   })
 
   if (!wishlist || !wishlist.isActive || (wishlist.expiresAt && new Date() > wishlist.expiresAt)) {
-    return { title: 'Wishlist Not Found | calo.' }
+    return { title: 'Wishlist Not Found' }
   }
 
   return wishlistMetadata(wishlist.title, publicDisplayName(wishlist.customer, 'a calo. member'))

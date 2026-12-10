@@ -359,7 +359,7 @@ const changelogData: ChangelogEntry[] = [
     version: '1.5.0',
     date: 'January 24, 2026',
     title: 'Returns Portal & Couples Accounts',
-    description: 'Hassle-free returns, couples account linking, and discreet packaging preferences.',
+    description: 'Returns, couples account linking, and discreet packaging preferences.',
     type: 'major',
     icon: Package,
     features: [

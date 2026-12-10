@@ -1,6 +1,16 @@
 import { Suspense } from 'react'
+import { HOME_DESCRIPTION, pageMetadata } from '@/lib/seo/metadata'
+import { buildHomeGraph } from '@/lib/seo/structured-data'
+import { JsonLd } from '@/lib/seo/json-ld'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = pageMetadata({
+  path: '/',
+  title: { absolute: 'calo. — the private home for intimacy' },
+  description: HOME_DESCRIPTION,
+  card: 'full',
+})
 
 import Hero from '@/components/home/Hero'
 import Marquee from '@/components/home/Marquee'
@@ -23,6 +33,9 @@ function SectionSkeleton() {
 export default function Home() {
   return (
     <ClientWrapper>
+      {/* The shop and the website, on the home page only (spec 10.2) */}
+      <JsonLd data={buildHomeGraph()} />
+
       {/* Hero — no scroll reveal, it's the entry point */}
       <Hero />
 

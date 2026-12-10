@@ -1,5 +1,8 @@
 import ClientWrapper from '@/components/layout/ClientWrapper'
 import { Home, Search } from 'lucide-react'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = { title: 'Page not found' }
 
 export default function NotFound() {
   return (

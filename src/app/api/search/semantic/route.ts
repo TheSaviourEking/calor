@@ -170,8 +170,8 @@ export async function POST(request: NextRequest) {
       if (p.purchaseCount > 50) score += 3
       else if (p.purchaseCount > 20) score += 1
 
-      // Bestseller badge boost
-      if (p.badge === 'bestseller') score += 2
+      // No boost for a "bestseller" badge: it is set by hand, not earned from sales,
+      // so it must not move a product up (see src/lib/badges.ts).
 
       const price = p.variants[0]?.price || 0
       return {

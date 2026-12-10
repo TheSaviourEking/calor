@@ -1,5 +1,13 @@
 import ClientWrapper from '@/components/layout/ClientWrapper'
 import Link from 'next/link'
+import { pageMetadata } from '@/lib/seo/metadata'
+
+export const metadata = pageMetadata({
+  path: '/legal/cookies',
+  title: 'Cookie policy',
+  description: 'The cookies calo. uses, and what each one is for.',
+  card: 'full',
+})
 
 export default function CookiesPage() {
   return (
@@ -13,7 +21,7 @@ export default function CookiesPage() {
             Cookie Policy
           </h1>
           <p className="font-body text-warm-gray text-sm mb-8">
-            Last updated: January 2025
+            Last updated: December 2026
           </p>
 
           <div className="space-y-8">
@@ -22,7 +30,7 @@ export default function CookiesPage() {
                 What Are Cookies
               </h2>
               <p className="font-body text-warm-gray text-base leading-relaxed">
-                Cookies are small text files stored on your device when you visit our website. They help us provide a better experience by remembering your preferences and understanding how you use our site.
+                Cookies are small text files stored on your device when you visit a website. calo. uses only the few it needs to work.
               </p>
             </section>
 
@@ -30,23 +38,9 @@ export default function CookiesPage() {
               <h2 className="font-display text-charcoal text-xl mb-4" style={{ fontWeight: 400 }}>
                 How We Use Cookies
               </h2>
-              <p className="font-body text-warm-gray text-base leading-relaxed mb-4">
-                We use cookies for the following purposes:
+              <p className="font-body text-warm-gray text-base leading-relaxed">
+                We use only essential cookies: they keep you signed in, remember that you confirmed you are an adult and that you have seen our cookie notice, and protect sign-in with Google or Apple. calo. uses no analytics or marketing cookies.
               </p>
-              <ul className="font-body text-warm-gray text-base leading-relaxed space-y-2 ml-4">
-                <li className="list-disc ml-4">
-                  <strong className="text-charcoal">Essential Cookies</strong> — Required for the website to function properly. These include session management, cart contents, and security features.
-                </li>
-                <li className="list-disc ml-4">
-                  <strong className="text-charcoal">Preference Cookies</strong> — Remember your settings such as language, region, and display preferences.
-                </li>
-                <li className="list-disc ml-4">
-                  <strong className="text-charcoal">Analytics Cookies</strong> — Help us understand how visitors interact with our website so we can improve the experience.
-                </li>
-                <li className="list-disc ml-4">
-                  <strong className="text-charcoal">Marketing Cookies</strong> — Used to deliver relevant advertisements and track campaign effectiveness.
-                </li>
-              </ul>
             </section>
 
             <section>
@@ -65,37 +59,30 @@ export default function CookiesPage() {
                   <tbody className="text-warm-gray">
                     <tr className="border-b border-sand/50">
                       <td className="py-3">calor_session</td>
-                      <td className="py-3">User authentication</td>
+                      <td className="py-3">Keeps you signed in</td>
                       <td className="py-3">30 days</td>
                     </tr>
                     <tr className="border-b border-sand/50">
-                      <td className="py-3">calor_cart</td>
-                      <td className="py-3">Shopping cart contents</td>
+                      <td className="py-3">calor_age_verified</td>
+                      <td className="py-3">Remembers that you confirmed you are an adult</td>
                       <td className="py-3">1 year</td>
                     </tr>
                     <tr className="border-b border-sand/50">
-                      <td className="py-3">calor_wishlist</td>
-                      <td className="py-3">Saved wishlist items</td>
-                      <td className="py-3">1 year</td>
-                    </tr>
-                    <tr className="border-b border-sand/50">
-                      <td className="py-3">calor_locale</td>
-                      <td className="py-3">Language and region</td>
-                      <td className="py-3">1 year</td>
-                    </tr>
-                    <tr className="border-b border-sand/50">
-                      <td className="py-3">age_verified</td>
-                      <td className="py-3">Age verification status</td>
+                      <td className="py-3">calor_consent</td>
+                      <td className="py-3">Remembers your cookie choice</td>
                       <td className="py-3">1 year</td>
                     </tr>
                     <tr>
-                      <td className="py-3">theme_preference</td>
-                      <td className="py-3">Light/dark mode setting</td>
-                      <td className="py-3">1 year</td>
+                      <td className="py-3">oauth_state</td>
+                      <td className="py-3">Protects sign-in with Google or Apple; deleted once sign-in finishes</td>
+                      <td className="py-3">A few minutes</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
+              <p className="font-body text-warm-gray text-base leading-relaxed mt-4">
+                Your cart, wishlist and language are kept in your browser&apos;s own storage on your device, not in cookies. Clearing your browser data removes them.
+              </p>
             </section>
 
             <section>
@@ -112,9 +99,6 @@ export default function CookiesPage() {
                 <li className="list-disc ml-4">
                   <strong className="text-charcoal">Coinbase Commerce</strong> — Cryptocurrency payment processing
                 </li>
-                <li className="list-disc ml-4">
-                  <strong className="text-charcoal">Google Analytics</strong> — Website analytics (anonymized)
-                </li>
               </ul>
             </section>
 
@@ -123,7 +107,7 @@ export default function CookiesPage() {
                 Your Privacy Matters
               </h2>
               <p className="font-body text-warm-gray text-base leading-relaxed">
-                We take your privacy seriously. Cookies are never used to identify you personally or share your information with third parties for marketing purposes. Your purchase history and browsing behavior remain private. See our <Link href="/legal/privacy" className="text-terracotta hover:underline">Privacy Policy</Link> for more details.
+                We take your privacy seriously. Our cookies are not used to track you across other websites, to show you advertisements, or to share your information with anyone for marketing. See our <Link href="/legal/privacy" className="text-terracotta hover:underline">Privacy Policy</Link> for more details.
               </p>
             </section>
 
@@ -158,7 +142,7 @@ export default function CookiesPage() {
                 Discreet by Design
               </h2>
               <p className="font-body text-warm-gray text-base leading-relaxed">
-                Our cookies keep you signed in and remember your bag and preferences. Your browser history will still list the calo. pages you visit, including product pages, so use a private window on a shared device.
+                Our cookies keep you signed in and remember your age answer; your bag stays in your browser&apos;s own storage. Your browser history will still list the calo. pages you visit, including product pages, so use a private window on a shared device.
               </p>
             </section>
 

@@ -1,5 +1,6 @@
 'use client'
 
+import { shownBadge } from '@/lib/badges'
 import { useState, useRef, memo } from 'react'
 import { Heart, Scale, Video, X, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -109,12 +110,7 @@ const ProductCard = memo(function ProductCard({ product }: ProductCardProps) {
     }
   }
 
-  const badgeStyles: Record<string, string> = {
-    'bestseller': 'bg-terracotta text-warm-white',
-    'new': 'bg-charcoal text-warm-white',
-    'sale': 'bg-ember text-warm-white',
-    'editors-pick': 'bg-gold text-charcoal',
-  }
+  const badge = shownBadge(product.badge)
 
   const showSocialProof = product.purchaseCount > 20 || product.viewCount > 100
   const socialProofLabel = product.purchaseCount > 20 ? 'Most Popular' : 'Trending'
@@ -164,9 +160,9 @@ const ProductCard = memo(function ProductCard({ product }: ProductCardProps) {
 
         {/* Badges Stack (Top Left) */}
         <div className="absolute top-3 left-3 flex flex-col gap-2 z-20 pointer-events-none">
-          {product.badge && (
-            <span className={`px-3 py-1 text-[0.6rem] font-body uppercase tracking-[0.2em] ${badgeStyles[product.badge.toLowerCase()] || 'bg-charcoal text-warm-white'}`}>
-              {product.badge}
+          {badge && (
+            <span className={`px-3 py-1 text-[0.6rem] font-body uppercase tracking-[0.2em] ${badge.className}`}>
+              {badge.label}
             </span>
           )}
           {product.isDigital && (

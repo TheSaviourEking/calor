@@ -7,7 +7,7 @@ import { serialise } from '@/lib/serialise'
 export const dynamic = 'force-dynamic'
 
 export const metadata = {
-  title: 'Wishlist | calo.',
+  title: 'Wishlist',
   description: 'Your saved items and shared wishlists',
 }
 

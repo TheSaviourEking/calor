@@ -23,6 +23,8 @@ import { useCartStore, useLocaleStore, useAuthStore } from "@/stores";
 import Link from "next/link";
 import PrivacyReceipt from "@/components/checkout/PrivacyReceipt";
 import { packagingNotice } from "@/lib/discretion";
+import AdultConfirmInline from "@/components/age/AdultConfirmInline";
+import { isAdultConfirmed } from "@/lib/age/client";
 
 // Stripe public key (test mode)
 const stripePromise = loadStripe(
@@ -32,6 +34,83 @@ const stripePromise = loadStripe(
 // The unpaid order this browser tab last created, so it can be released if
 // the buyer comes back and places the order again
 const PENDING_ORDER_KEY = "calor_checkout_order";
+
+interface CreatedOrder {
+  id: string;
+  totalCents: number;
+  status: string;
+}
+
+/**
+ * What happened to the unpaid order a previous visit left behind:
+ * - released: it is cancelled, gone, or long past checkout, so nothing is waiting on it
+ * - paid: it was paid after all, so the buyer belongs on its confirmation page
+ * - pending: a bank transfer or crypto payment may be under way; it keeps its points,
+ *   gift card money and promo use
+ * - processing: a card payment is going through; ordering again would charge twice
+ * - unknown: no clear answer (offline, server error); try again rather than guess
+ */
+type ReleaseOutcome =
+  | { kind: "released" | "paid" | "unknown" }
+  | { kind: "pending" | "processing"; reference: string | null };
+
+async function releaseOrder(previous: PendingOrder): Promise<ReleaseOutcome> {
+  try {
+    const res = await fetch(`/api/orders/${previous.id}/cancel`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ guestEmail: previous.guestEmail }),
+    });
+    // 404: the order no longer exists, or the buyer signed out since. Going on is safe:
+    // the server refuses a new order rather than quietly pricing it higher.
+    if (res.ok || res.status === 404) return { kind: "released" };
+    const data = await res.json().catch(() => null);
+    const reference = typeof data?.reference === "string" ? data.reference : null;
+    if (res.status === 409) {
+      if (data?.code === "ORDER_PAID") return { kind: "paid" };
+      if (data?.code === "ORDER_CLOSED") return { kind: "released" };
+      if (data?.code === "PAYMENT_PENDING") return { kind: "pending", reference };
+      if (data?.code === "PAYMENT_PROCESSING") return { kind: "processing", reference };
+    }
+    return { kind: "unknown" };
+  } catch {
+    return { kind: "unknown" };
+  }
+}
+
+// The email the order was placed with is kept next to its id: the buyer may change the
+// email on the shipping step, and only the original one can release a guest order
+interface PendingOrder {
+  id: string;
+  guestEmail: string | null;
+}
+
+function readPendingOrder(currentEmail: string | null): PendingOrder | null {
+  try {
+    const raw = sessionStorage.getItem(PENDING_ORDER_KEY);
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.id === "string") {
+        return { id: parsed.id, guestEmail: typeof parsed.guestEmail === "string" ? parsed.guestEmail : null };
+      }
+    } catch {
+      /* stored by an earlier version of this page: just the id */
+    }
+    return { id: raw, guestEmail: currentEmail };
+  } catch {
+    return null;
+  }
+}
+
+function writePendingOrder(order: PendingOrder | null): void {
+  try {
+    if (order) sessionStorage.setItem(PENDING_ORDER_KEY, JSON.stringify(order));
+    else sessionStorage.removeItem(PENDING_ORDER_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 
 const paymentMethods = [
   {
@@ -167,6 +246,11 @@ export default function PaymentPage() {
   const [bankDetails, setBankDetails] = useState<BankDetails | null>(null);
   const [cryptoUrl, setCryptoUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [ageRequired, setAgeRequired] = useState(false);
+  // The previous unpaid order could not be released because its payment may be under way
+  const [previousOrder, setPreviousOrder] = useState<
+    { kind: "pending" | "processing"; reference: string | null } | null
+  >(null);
   const [orderTotalCents, setOrderTotalCents] = useState<number | null>(null);
   const [availableMethods, setAvailableMethods] =
     useState<MethodAvailability | null>(null);
@@ -180,6 +264,12 @@ export default function PaymentPage() {
   const [plainPackaging, setPlainPackaging] = useState(true);
 
   const total = getTotal();
+  // An earlier unpaid order may still hold these, so a new order using them would be refused
+  const usesHeldDiscounts = Boolean(
+    (checkoutData?.loyaltyPointsUsed ?? 0) > 0 ||
+      checkoutData?.giftCardId ||
+      checkoutData?.promoCodeId,
+  );
   const shipping = total >= 7500 ? 0 : 1200;
   const wrappingCost = checkoutData?.giftWrappingCents ?? 0;
   const estimatedDiscount =
@@ -262,9 +352,9 @@ export default function PaymentPage() {
     }
   }, [router]);
 
-  // Create order when component mounts
+  // Create the order; a failure sets the error (or asks the age question) and returns null
   const createOrder = useCallback(
-    async (paymentMethod: string) => {
+    async (paymentMethod: string): Promise<CreatedOrder | null> => {
       if (!checkoutData) return null;
 
       try {
@@ -300,10 +390,15 @@ export default function PaymentPage() {
         });
 
         const data = await response.json();
+        if (response.status === 403 && data.code === "AGE_CONFIRMATION_REQUIRED") {
+          // Ask inline; confirming retries the order (see the banner below)
+          setAgeRequired(true);
+          return null;
+        }
         if (!response.ok)
           throw new Error(data.error || "Failed to create order");
 
-        return data.order;
+        return data.order as CreatedOrder;
       } catch (err) {
         console.error("Order creation error:", err);
         setError(
@@ -342,30 +437,44 @@ export default function PaymentPage() {
 
       setIsProcessing(true);
       setError(null);
+      setPreviousOrder(null);
 
       // Create the order once; switching payment method reuses it
       let currentOrderId = orderId;
       if (!currentOrderId) {
-        // A reload or a trip back to shipping loses the order id: release the
-        // previous unpaid order so it does not keep its stock reserved
-        let previousId: string | null = null;
-        try {
-          previousId = sessionStorage.getItem(PENDING_ORDER_KEY);
-        } catch {
-          /* ignore */
+        // Ask the age question before anything else: an unanswered question must not cost the
+        // buyer the unpaid order a previous visit left behind
+        if (!isAdultConfirmed()) {
+          setAgeRequired(true);
+          setIsProcessing(false);
+          return;
         }
-        if (previousId) {
-          // A failure is fine: the old order may already be paid or cancelled
-          await fetch(`/api/orders/${previousId}/cancel`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ guestEmail: checkoutData.email || null }),
-          }).catch(() => {});
-          try {
-            sessionStorage.removeItem(PENDING_ORDER_KEY);
-          } catch {
-            /* ignore */
+
+        // A reload or a trip back to shipping loses the order id: release the previous unpaid
+        // order FIRST. It still holds the buyer's loyalty points, gift card balance, promo use
+        // and stock. A new order is only created once the old one is known to be released.
+        // If the server still asks the age question (the answer expired since the check above),
+        // the previous order is already released; the buyer answers and a new one is created.
+        const previous = readPendingOrder(checkoutData.email || null);
+        if (previous) {
+          const outcome = await releaseOrder(previous);
+          if (outcome.kind === "paid") {
+            finishCheckout(previous.id);
+            return;
           }
+          if (outcome.kind === "pending" || outcome.kind === "processing") {
+            setPreviousOrder(outcome);
+            setIsProcessing(false);
+            return;
+          }
+          if (outcome.kind === "unknown") {
+            setError(
+              "We couldn't check on your earlier unpaid order, so no new order was placed. Please try again in a moment.",
+            );
+            setIsProcessing(false);
+            return;
+          }
+          writePendingOrder(null);
         }
 
         const order = await createOrder(method);
@@ -374,13 +483,9 @@ export default function PaymentPage() {
           return;
         }
 
-        currentOrderId = order.id as string;
+        currentOrderId = order.id;
         setOrderId(currentOrderId);
-        try {
-          sessionStorage.setItem(PENDING_ORDER_KEY, currentOrderId);
-        } catch {
-          /* ignore */
-        }
+        writePendingOrder({ id: currentOrderId, guestEmail: checkoutData.email || null });
         setOrderTotalCents(order.totalCents);
 
         // Fully covered by gift card or points: nothing left to pay
@@ -525,9 +630,76 @@ export default function PaymentPage() {
         <div className="grid lg:grid-cols-3 gap-12">
           {/* Payment Form */}
           <div className="lg:col-span-2">
+            {ageRequired && (
+              <div className="mb-6">
+                <AdultConfirmInline
+                  onConfirmed={() => {
+                    setAgeRequired(false);
+                    initializePayment(selectedMethod);
+                  }}
+                />
+              </div>
+            )}
             {error && (
               <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 text-sm">
                 {error}
+              </div>
+            )}
+            {previousOrder && (
+              <div
+                role="status"
+                data-testid="previous-order-pending"
+                className="mb-6 p-4 bg-warm-white border border-sand text-charcoal text-sm space-y-3"
+              >
+                {previousOrder.kind === "processing" ? (
+                  <p>
+                    Your card payment for your earlier order
+                    {previousOrder.reference ? ` (${previousOrder.reference})` : ""} is still
+                    going through. The confirmation comes by email once it clears, so
+                    there&apos;s no need to order again. Questions?{" "}
+                    <Link href="/support" className="underline">
+                      Contact support
+                    </Link>
+                    .
+                  </p>
+                ) : (
+                  <>
+                    <p>
+                      Your earlier order
+                      {previousOrder.reference ? ` (${previousOrder.reference})` : ""} is still
+                      waiting for payment. If you&apos;ve already paid, you&apos;re all set: the confirmation
+                      comes by email.
+                    </p>
+                    {usesHeldDiscounts ? (
+                      <p>
+                        Not paid? It&apos;s holding the points, gift card or promo code this
+                        order uses.{" "}
+                        <Link href="/support" className="underline">
+                          Contact support
+                        </Link>{" "}
+                        and we&apos;ll cancel it so you can use them again, or{" "}
+                        <Link href="/checkout" className="underline">
+                          go back to checkout
+                        </Link>{" "}
+                        and remove them to order now.
+                      </p>
+                    ) : (
+                      <>
+                        <p>Not paid? You can place a new order instead.</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            writePendingOrder(null);
+                            initializePayment(selectedMethod);
+                          }}
+                          className="underline text-terracotta"
+                        >
+                          Place a new order instead
+                        </button>
+                      </>
+                    )}
+                  </>
+                )}
               </div>
             )}
 

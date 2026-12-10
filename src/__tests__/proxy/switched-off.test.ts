@@ -63,7 +63,7 @@ describe('proxy: switched-off features', () => {
     }
   })
 
-  it('shows the not-found page for their pages, before the age gate and the login redirect', () => {
+  it('shows the not-found page for their pages, before the login redirect', () => {
     for (const path of ['/registry', '/registry/a/manage', '/account/vip', '/account/wellness']) {
       for (const cookies of [{}, signedIn]) {
         const res = call(path, { cookies })
@@ -73,7 +73,7 @@ describe('proxy: switched-off features', () => {
     }
   })
 
-  it('lets the rewrite target through on the second pass, so no age gate or login redirect follows', () => {
+  it('lets the rewrite target through on the second pass, so no login redirect follows', () => {
     // Seen with the standalone server: a rewritten request reached the proxy as /_switched-off.
     for (const cookies of [{}, signedIn]) {
       const res = call('/_switched-off', { cookies })
@@ -88,8 +88,8 @@ describe('proxy: switched-off features', () => {
     expect(call('/api/points/rewards').headers.get('x-middleware-rewrite')).toBeNull()
   })
 
-  it('leaves other pages to the age gate as before', () => {
-    expect(call('/account/orders').headers.get('location')).toMatch(/\/age-gate\?callbackUrl=%2Faccount%2Forders$/)
+  it('leaves other pages to the login redirect as before', () => {
+    expect(call('/account/orders').headers.get('location')).toMatch(/\/account\?redirect=%2Faccount%2Forders$/)
   })
 })
 

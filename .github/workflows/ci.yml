@@ -81,6 +81,10 @@ jobs:
       - name: Build
         run: bun run build
 
+      # Fails when a page that must be prerendered became dynamic (spec 5.8)
+      - name: Check prerendered pages
+        run: node scripts/check-prerender.mjs
+
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 10

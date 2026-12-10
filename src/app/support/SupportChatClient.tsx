@@ -4,6 +4,8 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { MessageCircle, Send, Lock, X, Minimize2, Maximize2 } from 'lucide-react'
 import { io, Socket } from 'socket.io-client'
 import { realtimeAuth } from '@/lib/realtime-client'
+import { useAdultConfirmed } from '@/lib/age/client'
+import AdultConfirmInline from '@/components/age/AdultConfirmInline'
 
 interface Message {
   id: string
@@ -20,6 +22,8 @@ export default function SupportChatClient() {
   const [isTyping, setIsTyping] = useState(false)
   const [isMinimized, setIsMinimized] = useState(false)
   const [showWelcome, setShowWelcome] = useState(true)
+  const [ageRequired, setAgeRequired] = useState(false)
+  const adult = useAdultConfirmed()
 
   const socketRef = useRef<Socket | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -83,27 +87,40 @@ export default function SupportChatClient() {
     })
   }, [])
 
+  // Rejoin a stored session, but only once the visitor has answered the age line. Not while
+  // "Start Anonymous Chat" waits on the inline confirm: that answer starts a new session.
   useEffect(() => {
-    // Check for existing session in localStorage
+    if (!adult || ageRequired || socketRef.current) return
     const existingSession = localStorage.getItem('calor_support_session')
     if (existingSession) {
       initSocket(existingSession)
     }
+  }, [adult, ageRequired, initSocket])
 
+  useEffect(() => {
     return () => {
       if (socketRef.current) {
         socketRef.current.disconnect()
       }
     }
-  }, [initSocket])
+  }, [])
 
   useEffect(() => {
     scrollToBottom()
   }, [messages, scrollToBottom])
 
-  const handleStartChat = () => {
+  const startChat = () => {
+    setAgeRequired(false)
     setShowWelcome(false)
     initSocket()
+  }
+
+  const handleStartChat = () => {
+    if (!adult) {
+      setAgeRequired(true)
+      return
+    }
+    startChat()
   }
 
   const handleSendMessage = (e: React.FormEvent) => {
@@ -173,8 +190,7 @@ export default function SupportChatClient() {
             <ul className="space-y-2 font-body text-warm-gray text-sm">
               <li>No account required</li>
               <li>No personal information shared</li>
-              <li>Conversation not stored after session ends</li>
-              <li>Bank-grade encryption</li>
+              <li>Sent over an encrypted connection</li>
             </ul>
           </div>
 
@@ -185,8 +201,13 @@ export default function SupportChatClient() {
             >
               Start Anonymous Chat
             </button>
+            {ageRequired && (
+              <div className="mt-4 text-left">
+                <AdultConfirmInline message="calo. is for adults. Confirm to start a chat." onConfirmed={startChat} />
+              </div>
+            )}
             <p className="font-body text-warm-gray/70 text-xs mt-4">
-              Available 24/7. Average response time under 2 minutes.
+              We reply as soon as we can.
             </p>
           </div>
         </div>
@@ -293,7 +314,7 @@ export default function SupportChatClient() {
 
   // Minimized Chat (Floating Widget)
   return (
-    <div className="fixed bottom-6 right-6 z-50">
+    <div className="fixed bottom-[calc(1.5rem+var(--age-line-offset))] right-6 z-50">
       <button
         onClick={() => setIsMinimized(false)}
         className="flex items-center gap-3 px-4 py-3 bg-charcoal text-cream shadow-lg hover:bg-terracotta transition-colors"

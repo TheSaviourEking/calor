@@ -229,7 +229,7 @@ function ReturnsContent({
               <Shield className="h-5 w-5 text-terracotta flex-shrink-0" />
               <div>
                 <p className="font-body text-charcoal text-sm font-medium">Satisfaction Guaranteed</p>
-                <p className="font-body text-warm-gray text-xs">30-day hassle-free returns</p>
+                <p className="font-body text-warm-gray text-xs">30 days to return unopened items</p>
               </div>
             </div>
             <div className="flex items-start gap-3">
@@ -242,8 +242,8 @@ function ReturnsContent({
             <div className="flex items-start gap-3">
               <Truck className="h-5 w-5 text-terracotta flex-shrink-0" />
               <div>
-                <p className="font-body text-charcoal text-sm font-medium">Free Return Shipping</p>
-                <p className="font-body text-warm-gray text-xs">On all domestic returns</p>
+                <p className="font-body text-charcoal text-sm font-medium">Free return label</p>
+                <p className="font-body text-warm-gray text-xs">For faulty or wrong items</p>
               </div>
             </div>
           </div>

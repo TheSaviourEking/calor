@@ -10,7 +10,7 @@ import { serialise } from '@/lib/serialise'
 import { PUBLIC_IMAGE_SELECT } from '@/lib/photos/public-image'
 
 export const metadata: Metadata = {
-  title: 'Returns & Satisfaction Guarantee | calo.',
+  title: 'Returns & Satisfaction Guarantee',
   description: 'Request a return or exchange. Our satisfaction guarantee ensures you love every purchase.'
 }
 

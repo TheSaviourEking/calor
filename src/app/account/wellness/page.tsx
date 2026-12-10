@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Wellness Dashboard | calo.",
+  title: "Wellness Dashboard",
   description:
     "Track your wellness journey, earn rewards, and connect with your goals",
 };

@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
-import { Search, User, ShoppingBag, Menu, X, Heart, Radio, ChevronDown } from 'lucide-react'
+import { useState, useEffect, useCallback, useRef, useId } from 'react'
+import { Search, User, ShoppingBag, Menu, X, Heart, ChevronDown } from 'lucide-react'
 import { useCartStore, useWishlistStore } from '@/stores'
 import SearchModal from './SearchModal'
 import Link from 'next/link'
@@ -9,13 +9,16 @@ import { usePathname } from 'next/navigation'
 
 const navLinks = [
   { label: 'Shop', href: '/shop', hasDropdown: true },
-  { label: 'Live', href: '/live', icon: Radio },
-  { label: 'Features', href: '/features' },
-  { label: 'Quiz', href: '/quiz' },
-  { label: 'Subscriptions', href: '/subscriptions' },
-  { label: 'Consultations', href: '/consultations' },
-  { label: 'Gifts', href: '/gifts' },
 ]
+
+/** Elements the keyboard can reach inside the mobile menu, in tab order. */
+function focusableIn(panel: HTMLElement): HTMLElement[] {
+  return Array.from(
+    panel.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  )
+}
 
 const shopCategories = [
   { label: 'Intimacy & Toys', href: '/shop/intimacy-toys' },
@@ -36,6 +39,10 @@ export default function Navigation() {
   const [cartBounce, setCartBounce] = useState(false)
   const prevItemCount = useRef(0)
   const pathname = usePathname()
+  const mobileMenuId = useId()
+  const menuToggleRef = useRef<HTMLButtonElement>(null)
+  const mobileMenuRef = useRef<HTMLDivElement>(null)
+  const menuWasOpen = useRef(false)
 
   const { toggleCart, getItemCount } = useCartStore()
   const { items: wishlistItems } = useWishlistStore()
@@ -73,6 +80,50 @@ export default function Navigation() {
     }
     prevItemCount.current = itemCount
   }, [itemCount])
+
+  // Mobile menu as a modal dialog: focus moves in on open, stays inside while open (Tab
+  // wraps, focus that escapes is pulled back), Escape closes, and focus returns to the toggle.
+  useEffect(() => {
+    if (!isMobileMenuOpen) {
+      if (menuWasOpen.current) menuToggleRef.current?.focus()
+      menuWasOpen.current = false
+      return
+    }
+    menuWasOpen.current = true
+    const panel = mobileMenuRef.current
+    if (!panel) return
+    focusableIn(panel)[0]?.focus()
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setIsMobileMenuOpen(false)
+        return
+      }
+      if (event.key !== 'Tab') return
+      const items = focusableIn(panel)
+      if (items.length === 0) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      const active = document.activeElement
+      if (event.shiftKey && (active === first || !panel.contains(active))) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && (active === last || !panel.contains(active))) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    const onFocusIn = (event: FocusEvent) => {
+      if (event.target instanceof Node && !panel.contains(event.target)) focusableIn(panel)[0]?.focus()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('focusin', onFocusIn)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('focusin', onFocusIn)
+    }
+  }, [isMobileMenuOpen])
 
   const isActive = (href: string) => {
     if (href === '/') return pathname === '/'
@@ -220,9 +271,12 @@ export default function Navigation() {
                 )}
               </button>
               <button
+                ref={menuToggleRef}
                 onClick={() => setIsMobileMenuOpen(true)}
                 className="lg:hidden text-charcoal hover:text-terracotta transition-colors duration-300"
                 aria-label="Menu"
+                aria-expanded={isMobileMenuOpen}
+                aria-controls={mobileMenuId}
               >
                 <Menu className="w-5 h-5" />
               </button>
@@ -233,7 +287,14 @@ export default function Navigation() {
 
       {/* Mobile Menu */}
       {isMobileMenuOpen && (
-        <div className="fixed inset-0 z-[60] bg-charcoal">
+        <div
+          ref={mobileMenuRef}
+          id={mobileMenuId}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu"
+          className="fixed inset-0 z-[60] bg-charcoal"
+        >
           <div className="flex flex-col h-full p-6">
             <div className="flex justify-between items-center mb-12">
               <span

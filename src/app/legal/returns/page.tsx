@@ -1,4 +1,12 @@
 import ClientWrapper from '@/components/layout/ClientWrapper'
+import { pageMetadata } from '@/lib/seo/metadata'
+
+export const metadata = pageMetadata({
+  path: '/legal/returns',
+  title: 'Returns policy',
+  description: 'Unopened products can come back within 30 days. What qualifies, and how a return works.',
+  card: 'full',
+})
 
 export default function ReturnsPage() {
   return (
