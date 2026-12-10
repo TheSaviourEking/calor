@@ -656,7 +656,11 @@ export default function PaymentPage() {
                     Your card payment for your earlier order
                     {previousOrder.reference ? ` (${previousOrder.reference})` : ""} is still
                     going through. The confirmation comes by email once it clears, so
-                    there&apos;s no need to order again.
+                    there&apos;s no need to order again. Questions?{" "}
+                    <Link href="/support" className="underline">
+                      Contact support
+                    </Link>
+                    .
                   </p>
                 ) : (
                   <>
@@ -673,7 +677,11 @@ export default function PaymentPage() {
                         <Link href="/support" className="underline">
                           Contact support
                         </Link>{" "}
-                        and we&apos;ll cancel it so you can use them again.
+                        and we&apos;ll cancel it so you can use them again, or{" "}
+                        <Link href="/checkout" className="underline">
+                          go back to checkout
+                        </Link>{" "}
+                        and remove them to order now.
                       </p>
                     ) : (
                       <>
