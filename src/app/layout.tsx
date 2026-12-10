@@ -7,8 +7,6 @@ import AgeLine from "@/components/age/AgeLine";
 import { AGE_HEAD_SCRIPT } from "@/lib/age/head-script";
 import { SITE_URL } from "@/lib/seo/site";
 import { DEFAULT_OG_IMAGE, HOME_DESCRIPTION, NEUTRAL_SHARE, SITE_NAME } from "@/lib/seo/metadata";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 
 // Kept in the repo (Fontsource, SIL OFL; licences beside the files) so builds never
 // download from Google Fonts. Latin subset, the weights and styles the site uses.
@@ -94,8 +92,6 @@ export default function RootLayout({
         <AgeLine />
         <Toaster position="bottom-center" />
         <CookieConsent />
-        <Analytics />
-        <SpeedInsights />
       </body>
     </html>
   );

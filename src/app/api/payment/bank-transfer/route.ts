@@ -3,8 +3,9 @@ import { db } from '@/lib/db'
 import { getSession } from '@/lib/auth/session'
 import { canAccessOrder } from '@/lib/orders/access'
 import { getBankDetails } from '@/lib/payments/methods'
-import { PaymentMethodLockedError } from '@/lib/payments/locked'
+import { PaymentChangedError, PaymentMethodLockedError } from '@/lib/payments/locked'
 import { sendBankTransferInstructionsFor } from '@/lib/orders/lifecycle'
+import { stopCardPaymentBeforeSwitch, SWITCH_REFUSED } from '@/lib/payments/stop-intent'
 
 export async function POST(request: NextRequest) {
   try {
@@ -37,15 +38,23 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Bank transfer is not available' }, { status: 503 })
     }
 
+    // A card payment started earlier is stopped first, or it could still be paid as well
+    const refused = await stopCardPaymentBeforeSwitch(order)
+    if (refused) {
+      return NextResponse.json({ error: SWITCH_REFUSED[refused].error }, { status: SWITCH_REFUSED[refused].status })
+    }
+
     const paymentRef = `BT-${order.reference}`
 
     // One conditional write: only a still-pending order that has no crypto
     // charge or bank details yet is updated (paymentProvider is nullable, so
-    // the null case is spelled out).
+    // the null case is spelled out). paymentRef pins it to the card payment
+    // stopped above: a new one started meanwhile by a stale tab blocks it.
     const issued = await db.order.updateMany({
       where: {
         id: orderId,
         status: 'PENDING',
+        paymentRef: order.paymentRef,
         OR: [{ paymentProvider: null }, { paymentProvider: 'stripe' }],
       },
       data: {
@@ -62,6 +71,9 @@ export async function POST(request: NextRequest) {
       })
       if (current?.status === 'PENDING' && current.paymentProvider === 'coinbase') {
         return NextResponse.json({ error: new PaymentMethodLockedError('coinbase').message }, { status: 409 })
+      }
+      if (current?.status === 'PENDING' && current.paymentProvider === 'stripe') {
+        return NextResponse.json({ error: new PaymentChangedError().message }, { status: 409 })
       }
       // Already issued bank details falls through to the same response
       if (current?.status !== 'PENDING' || current.paymentProvider !== 'bank_transfer') {

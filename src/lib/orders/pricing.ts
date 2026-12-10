@@ -88,6 +88,29 @@ export interface PricedOrder {
   loyaltyPointsEarned: number
 }
 
+export interface PromoForDiscount {
+  type: string
+  value: number
+  maxDiscountCents?: number | null
+}
+
+/** What a promo takes off. Free shipping covers shipping only, never gift wrapping. */
+export function discountForPromo(promo: PromoForDiscount, subtotalCents: number, shippingCents: number): number {
+  let discount = 0
+  if (promo.type === 'percentage') {
+    discount = Math.floor((subtotalCents * promo.value) / 100)
+    if (promo.maxDiscountCents !== null && promo.maxDiscountCents !== undefined) {
+      discount = Math.min(discount, promo.maxDiscountCents)
+    }
+    discount = Math.min(discount, subtotalCents)
+  } else if (promo.type === 'fixed') {
+    discount = Math.min(promo.value, subtotalCents)
+  } else if (promo.type === 'free_shipping') {
+    discount = shippingCents
+  }
+  return Number.isFinite(discount) ? Math.max(0, discount) : 0
+}
+
 function nonNegativeInt(value: number | undefined): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0
 }
@@ -155,18 +178,7 @@ export function priceOrder(input: PriceOrderInput): PricedOrder {
       throw new OrderPricingError('PROMO_INVALID', 'This promo code cannot be applied to this order')
     }
 
-    if (promo.type === 'percentage') {
-      promoDiscountCents = Math.floor((subtotalCents * promo.value) / 100)
-      if (promo.maxDiscountCents !== null) {
-        promoDiscountCents = Math.min(promoDiscountCents, promo.maxDiscountCents)
-      }
-      promoDiscountCents = Math.min(promoDiscountCents, subtotalCents)
-    } else if (promo.type === 'fixed') {
-      promoDiscountCents = Math.min(promo.value, subtotalCents)
-    } else if (promo.type === 'free_shipping') {
-      promoDiscountCents = shippingCents
-    }
-    promoDiscountCents = Number.isFinite(promoDiscountCents) ? Math.max(0, promoDiscountCents) : 0
+    promoDiscountCents = discountForPromo(promo, subtotalCents, shippingCents)
   }
 
   let remainingCents = subtotalCents + shippingCents + wrappingCents - promoDiscountCents

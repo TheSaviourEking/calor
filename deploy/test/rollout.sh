@@ -643,11 +643,11 @@ check "run-job.sh: its output never shows the secret" sh -c '! grep -qF "$1" "$0
 
 cron=$root/deploy/calor-jobs.cron
 check "calor-jobs.cron: SHELL=/bin/sh and a PATH line" sh -c 'grep -qx "SHELL=/bin/sh" "$0" && grep -q "^PATH=/" "$0"' "$cron"
-for j in "0 \*/6 \* \* \*:abandoned-cart" "0 9 \* \* \*:price-alerts" "0 \*/4 \* \* \*:stock-alerts" "0 0 \* \* \*:gift-cards"; do
+for j in "0 \*/6 \* \* \*:abandoned-cart" "0 9 \* \* \*:price-alerts" "0 \*/4 \* \* \*:stock-alerts" "0 0 \* \* \*:gift-cards" "15 \* \* \* \*:unpaid-orders"; do
   check "calor-jobs.cron: ${j#*:} as deploy at ${j%%:*}" \
     grep -Eq "^${j%%:*} deploy sh /srv/calor/current/deploy/run-job.sh production ${j#*:} >/dev/null 2>&1\$" "$cron"
 done
-check "calor-jobs.cron: four jobs, nothing else" [ "$(grep -Evc '^(#|$|SHELL=|PATH=)' "$cron")" -eq 4 ]
+check "calor-jobs.cron: five jobs, nothing else" [ "$(grep -Evc '^(#|$|SHELL=|PATH=)' "$cron")" -eq 5 ]
 check "calor-jobs.cron: ends with a newline" sh -c '[ -z "$(tail -c 1 "$0")" ]' "$cron"
 
 # ================================ the lock and the atomic link, on Linux ========================

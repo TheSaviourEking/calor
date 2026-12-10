@@ -15,8 +15,6 @@ vi.mock('next/font/local', () => ({ default: () => ({ variable: 'font-var' }) })
 vi.mock('@/app/globals.css', () => ({}))
 vi.mock('@/components/ui/sonner', () => ({ Toaster: () => <div data-testid="toaster" /> }))
 vi.mock('@/components/layout/CookieConsent', () => ({ default: () => <div data-testid="cookie-consent" /> }))
-vi.mock('@vercel/analytics/next', () => ({ Analytics: () => null }))
-vi.mock('@vercel/speed-insights/next', () => ({ SpeedInsights: () => null }))
 
 import AgeLine from '@/components/age/AgeLine'
 import AdultConfirmInline from '@/components/age/AdultConfirmInline'

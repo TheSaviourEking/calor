@@ -106,25 +106,20 @@ export default function CheckoutClient({
 
   const subtotal = getTotal();
   const shipping = subtotal >= 7500 ? 0 : 1200;
-  const wrappingCost =
-    giftWrappingOptions.find((o) => o.id === selectedWrapping)?.priceCents || 0;
+  // Wrapping is only charged on a gift (the server ignores it otherwise)
+  const wrappingCost = isGift
+    ? giftWrappingOptions.find((o) => o.id === selectedWrapping)?.priceCents || 0
+    : 0;
 
   // Calculate discounts
   const {
+    promoApplies,
     promoDiscount,
     giftCardDiscount,
     pointsDiscount,
     total: _discountedTotal,
-  } = getTotalDiscount(subtotal, shipping + wrappingCost);
-  const grandTotal = Math.max(
-    0,
-    subtotal +
-    shipping +
-    wrappingCost -
-    promoDiscount -
-    giftCardDiscount -
-    pointsDiscount,
-  );
+  } = getTotalDiscount(subtotal, shipping, wrappingCost);
+  const grandTotal = _discountedTotal;
 
   // Handle promo code application
   const handleApplyPromo = async () => {
@@ -158,6 +153,8 @@ export default function CheckoutClient({
         type: data.promo.type,
         value: data.promo.value,
         discountCents: data.promo.discountCents,
+        maxDiscountCents: data.promo.maxDiscountCents ?? null,
+        minOrderCents: data.promo.minOrderCents ?? null,
       });
 
       toast.success(`Promo code applied: ${data.promo.name}`);
@@ -224,11 +221,13 @@ export default function CheckoutClient({
       isAnonymousGift: isGift && isAnonymousGift,
       recipientEmail: isGift && isAnonymousGift ? recipientEmail : null,
       senderName: isGift && !isAnonymousGift ? senderName : null,
-      promoCodeId: promoCode?.id || null,
+      // A code below its minimum is not sent: the server would refuse the whole order
+      promoCodeId: promoCode && promoApplies ? promoCode.id : null,
       giftCardId: giftCard?.id || null,
-      giftCardAppliedCents: giftCard?.appliedCents || 0,
+      // The amounts shown, not the ones fixed when each was applied: the bag may have changed
+      giftCardAppliedCents: giftCard ? giftCardDiscount : 0,
       promoDiscountCents: promoDiscount,
-      loyaltyPointsUsed: loyaltyPoints?.pointsUsed || 0,
+      loyaltyPointsUsed: loyaltyPoints ? pointsDiscount : 0,
       loyaltyDiscountCents: pointsDiscount,
     };
 
@@ -450,8 +449,9 @@ export default function CheckoutClient({
                             : promoCode.type === "free_shipping"
                               ? "Free shipping"
                               : formatPrice(promoCode.value)}
-                          {promoCode.type !== "free_shipping" &&
-                            ` (-${formatPrice(promoCode.discountCents)})`}
+                          {promoApplies
+                            ? promoCode.type !== "free_shipping" && ` (-${formatPrice(promoDiscount)})`
+                            : ` (needs an order of ${formatPrice(promoCode.minOrderCents ?? 0)})`}
                         </p>
                       </div>
                     </div>
@@ -475,7 +475,7 @@ export default function CheckoutClient({
                           Gift Card ••••{giftCard.code.slice(-4)}
                         </p>
                         <p className="font-body text-terracotta text-xs">
-                          Applied: {formatPrice(giftCard.appliedCents)}
+                          Applied: {formatPrice(giftCardDiscount)}
                         </p>
                       </div>
                     </div>
@@ -500,7 +500,7 @@ export default function CheckoutClient({
                         </p>
                         <p className="font-body text-terracotta text-xs">
                           {loyaltyPoints.pointsUsed} points ={" "}
-                          {formatPrice(loyaltyPoints.discountCents)} off
+                          {formatPrice(pointsDiscount)} off
                         </p>
                       </div>
                     </div>
@@ -889,7 +889,7 @@ export default function CheckoutClient({
                     Shipping
                   </span>
                   <span className="font-body text-charcoal text-sm">
-                    {shipping === 0 || promoCode?.type === "free_shipping"
+                    {shipping === 0 || (promoApplies && promoCode?.type === "free_shipping")
                       ? "Free"
                       : formatPrice(shipping)}
                   </span>
