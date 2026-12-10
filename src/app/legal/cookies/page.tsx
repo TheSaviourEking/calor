@@ -81,7 +81,7 @@ export default function CookiesPage() {
                 </table>
               </div>
               <p className="font-body text-warm-gray text-base leading-relaxed mt-4">
-                Your cart, wishlist, language and theme are kept in your browser&apos;s own storage on your device, not in cookies. Clearing your browser data removes them.
+                Your cart, wishlist and language are kept in your browser&apos;s own storage on your device, not in cookies. Clearing your browser data removes them.
               </p>
             </section>
 
