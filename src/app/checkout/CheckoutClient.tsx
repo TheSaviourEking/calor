@@ -106,8 +106,10 @@ export default function CheckoutClient({
 
   const subtotal = getTotal();
   const shipping = subtotal >= 7500 ? 0 : 1200;
-  const wrappingCost =
-    giftWrappingOptions.find((o) => o.id === selectedWrapping)?.priceCents || 0;
+  // Wrapping is only charged on a gift (the server ignores it otherwise)
+  const wrappingCost = isGift
+    ? giftWrappingOptions.find((o) => o.id === selectedWrapping)?.priceCents || 0
+    : 0;
 
   // Calculate discounts
   const {
@@ -115,16 +117,8 @@ export default function CheckoutClient({
     giftCardDiscount,
     pointsDiscount,
     total: _discountedTotal,
-  } = getTotalDiscount(subtotal, shipping + wrappingCost);
-  const grandTotal = Math.max(
-    0,
-    subtotal +
-    shipping +
-    wrappingCost -
-    promoDiscount -
-    giftCardDiscount -
-    pointsDiscount,
-  );
+  } = getTotalDiscount(subtotal, shipping, wrappingCost);
+  const grandTotal = _discountedTotal;
 
   // Handle promo code application
   const handleApplyPromo = async () => {
@@ -158,6 +152,7 @@ export default function CheckoutClient({
         type: data.promo.type,
         value: data.promo.value,
         discountCents: data.promo.discountCents,
+        maxDiscountCents: data.promo.maxDiscountCents ?? null,
       });
 
       toast.success(`Promo code applied: ${data.promo.name}`);
@@ -226,9 +221,10 @@ export default function CheckoutClient({
       senderName: isGift && !isAnonymousGift ? senderName : null,
       promoCodeId: promoCode?.id || null,
       giftCardId: giftCard?.id || null,
-      giftCardAppliedCents: giftCard?.appliedCents || 0,
+      // The amounts shown, not the ones fixed when each was applied: the bag may have changed
+      giftCardAppliedCents: giftCard ? giftCardDiscount : 0,
       promoDiscountCents: promoDiscount,
-      loyaltyPointsUsed: loyaltyPoints?.pointsUsed || 0,
+      loyaltyPointsUsed: loyaltyPoints ? pointsDiscount : 0,
       loyaltyDiscountCents: pointsDiscount,
     };
 
@@ -475,7 +471,7 @@ export default function CheckoutClient({
                           Gift Card ••••{giftCard.code.slice(-4)}
                         </p>
                         <p className="font-body text-terracotta text-xs">
-                          Applied: {formatPrice(giftCard.appliedCents)}
+                          Applied: {formatPrice(giftCardDiscount)}
                         </p>
                       </div>
                     </div>
@@ -500,7 +496,7 @@ export default function CheckoutClient({
                         </p>
                         <p className="font-body text-terracotta text-xs">
                           {loyaltyPoints.pointsUsed} points ={" "}
-                          {formatPrice(loyaltyPoints.discountCents)} off
+                          {formatPrice(pointsDiscount)} off
                         </p>
                       </div>
                     </div>
