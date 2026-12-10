@@ -1,117 +1,102 @@
+import Link from 'next/link'
 import { db } from '@/lib/db'
-import {
-  Sparkles, Droplet, Shirt, BookOpen,
-  PlayCircle, Link2, Shield, Lock
-} from 'lucide-react'
 
-const categoryIcons: Record<string, React.ReactNode> = {
-  'sparkles': <Sparkles className="w-7 h-7" />,
-  'droplet': <Droplet className="w-7 h-7" />,
-  'shirt': <Shirt className="w-7 h-7" />,
-  'book-open': <BookOpen className="w-7 h-7" />,
-  'play-circle': <PlayCircle className="w-7 h-7" />,
-  'link-2': <Link2 className="w-7 h-7" />,
-  'shield': <Shield className="w-7 h-7" />,
-  'lock': <Lock className="w-7 h-7" />,
+// Homepage "Shop by category": a typographic list, one row per category, in the house style
+// (numbered, display-serif name, an italic line, an arrow). Approved mock-up, 2026-12-10.
+
+// The line under each name. A category without one here shows its own description.
+const CATEGORY_LINES: Record<string, string> = {
+  'intimacy-toys': 'Quiet companions, chosen with care.',
+  'wellness-body': 'Oils, balms and slow rituals.',
+  'lingerie-apparel': 'Silk and lace, close to the skin.',
+  'adult-fiction': 'Stories for after the lights go low.',
+  'education-media': 'Guides to knowing each other better.',
+  couples: 'Games and rituals for two.',
+  'sexual-health': 'The essentials, plainly done.',
 }
 
-const categoryGradients = [
-  'from-blush/60 to-sand/40',
-  'from-sand/60 to-cream/40',
-  'from-cream/60 to-blush/40',
-  'from-blush/40 to-cream/60',
-  'from-sand/40 to-blush/60',
-  'from-cream/40 to-sand/60',
-  'from-blush/50 to-sand/30',
-  'from-sand/50 to-cream/30',
-]
+// Kept off the homepage; still in the shop for those who look for it
+const HIDDEN_ON_HOME = new Set(['kink-fetish'])
 
 async function getCategories() {
   const categories = await db.category.findMany({
     orderBy: { sortOrder: 'asc' },
-    include: {
-      _count: {
-        select: { products: true }
-      }
-    }
+    select: { id: true, slug: true, name: true, description: true },
   })
-  return categories
+  return categories.filter((category) => !HIDDEN_ON_HOME.has(category.slug))
 }
 
 export default async function CategoryGrid() {
   const categories = await getCategories()
+  if (categories.length === 0) return null
 
   return (
     <section id="categories" className="py-20 lg:py-32 bg-warm-white">
-      <div className="max-w-7xl mx-auto px-6 lg:px-8">
-        {/* Section Header */}
-        <div className="text-center mb-12 lg:mb-16">
-          <div className="flex items-center justify-center gap-4 mb-4">
-            <span className="w-10 h-px bg-terracotta/40" />
+      <div className="max-w-[1120px] mx-auto px-6 lg:px-8">
+        <div className="flex flex-col items-center gap-4 lg:gap-5 mb-11 lg:mb-[72px] text-center">
+          <div className="flex items-center gap-3 lg:gap-4">
+            <span className="w-7 lg:w-10 h-px bg-terracotta/40" aria-hidden="true" />
             <span className="eyebrow">Shop by Category</span>
-            <span className="w-10 h-px bg-terracotta/40" />
+            <span className="w-7 lg:w-10 h-px bg-terracotta/40" aria-hidden="true" />
           </div>
           <h2
-            className="font-display text-charcoal"
-            style={{ fontSize: 'clamp(2rem, 3.5vw, 3rem)', fontWeight: 300 }}
+            className="font-display text-charcoal leading-none"
+            style={{ fontSize: 'clamp(2.375rem, 4vw, 3.5rem)', fontWeight: 300 }}
           >
-            Every dimension of intimacy
+            Every <em className="text-terracotta italic">dimension</em> of intimacy
           </h2>
         </div>
 
-        {/* Category Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
-          {categories.map((category, index) => (
-            <a
-              key={category.id}
-              href={`/shop/${category.slug}`}
-              className="group relative aspect-[3/4] overflow-hidden"
-            >
-              {/* Background Gradient */}
-              <div
-                className={`absolute inset-0 bg-gradient-to-br ${categoryGradients[index % categoryGradients.length]} transition-transform duration-500 group-hover:scale-105`}
-              />
+        <nav aria-label="Shop by category" className="border-b border-sand">
+          <ul>
+            {categories.map((category, index) => {
+              const line = CATEGORY_LINES[category.slug] ?? category.description?.trim() ?? ''
+              return (
+                <li key={category.id}>
+                  <Link
+                    href={`/shop/${category.slug}`}
+                    className="group flex items-center gap-4 border-t border-sand px-1 py-[22px] min-h-11 transition-colors duration-500 hover:bg-cream focus-visible:bg-cream active:bg-cream lg:grid lg:grid-cols-[72px_minmax(0,1.15fr)_minmax(0,1fr)_40px] lg:items-baseline lg:gap-x-6 lg:px-5 lg:py-[30px]"
+                  >
+                    <span className="hidden lg:block font-body text-[11px] tracking-[0.2em] text-mid-gray" aria-hidden="true">
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
+                    <span className="flex flex-1 min-w-0 flex-col gap-1.5 lg:contents">
+                      <span
+                        className="font-display text-charcoal text-[29px] leading-[1.05] lg:text-[44px] lg:leading-none motion-safe:transition-transform motion-safe:duration-500 lg:group-hover:translate-x-3 lg:group-focus-visible:translate-x-3"
+                        style={{ fontWeight: 300 }}
+                      >
+                        {category.name}
+                      </span>
+                      {line && (
+                        <span className="font-display italic text-mid-gray text-[17px] leading-[1.3] lg:text-[21px]">
+                          {line}
+                        </span>
+                      )}
+                    </span>
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 28 12"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1"
+                      className="h-3 w-[22px] shrink-0 text-charcoal lg:w-7 lg:justify-self-end motion-safe:transition-transform motion-safe:duration-500 transition-colors group-hover:translate-x-1.5 group-hover:text-terracotta group-focus-visible:translate-x-1.5 group-focus-visible:text-terracotta"
+                    >
+                      <path d="M0 6h26M21 1l5 5-5 5" />
+                    </svg>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </nav>
 
-              {/* Grain texture overlay */}
-              <div
-                className="absolute inset-0 pointer-events-none z-[1] opacity-[0.02]"
-                style={{
-                  backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='1'/%3E%3C/svg%3E")`,
-                  backgroundRepeat: 'repeat',
-                  backgroundSize: '200px 200px',
-                }}
-              />
-
-              {/* Terracotta tint on hover */}
-              <div className="absolute inset-0 bg-terracotta/0 group-hover:bg-terracotta/8 transition-all duration-500 z-[2]" />
-
-              {/* Icon */}
-              <div className="absolute inset-0 flex items-center justify-center z-[3]">
-                <div
-                  className={`text-charcoal transition-all duration-300 group-hover:scale-110 ${
-                    category.slug === 'kink-fetish'
-                      ? 'opacity-100'
-                      : 'opacity-45 group-hover:opacity-85'
-                  }`}
-                >
-                  {categoryIcons[category.iconName] || <Sparkles className="w-7 h-7" />}
-                </div>
-              </div>
-
-              {/* Bottom Overlay */}
-              <div className="absolute bottom-0 left-0 right-0 bg-charcoal/60 px-4 py-4 transition-all duration-300 group-hover:bg-charcoal/75 group-hover:-translate-y-1 z-[4]">
-                <h3
-                  className="font-display text-warm-white text-sm lg:text-base"
-                  style={{ fontWeight: 400 }}
-                >
-                  {category.name}
-                </h3>
-                <p className="font-body text-warm-gray text-xs mt-1 transition-opacity duration-300 opacity-70 group-hover:opacity-100">
-                  {category._count.products} products
-                </p>
-              </div>
-            </a>
-          ))}
+        <div className="flex justify-center mt-10 lg:mt-14">
+          <Link
+            href="/shop"
+            className="font-body text-[11px] tracking-[0.25em] uppercase text-charcoal border border-charcoal px-7 lg:px-8 py-4 transition-colors duration-300 hover:text-ember hover:border-ember"
+          >
+            View the whole collection
+          </Link>
         </div>
       </div>
     </section>
