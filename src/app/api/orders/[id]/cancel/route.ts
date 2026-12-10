@@ -3,7 +3,7 @@ import { db } from '@/lib/db'
 import { getSession } from '@/lib/auth/session'
 import { canAccessOrder } from '@/lib/orders/access'
 import { cancelOrderAndRelease } from '@/lib/orders/lifecycle'
-import { stripe } from '@/lib/payments/stripe'
+import { stopUnpaidIntent } from '@/lib/payments/stop-intent'
 
 // The buyer abandons an unpaid order (for example by starting checkout again):
 // everything it reserved goes back.
@@ -56,26 +56,24 @@ export async function POST(
     }
 
     if (order.paymentProvider === 'stripe' && order.paymentRef) {
+      let result
       try {
-        const intent = await stripe.paymentIntents.retrieve(order.paymentRef)
-        // Paid, the webhook just has not arrived yet: never offer a second order
-        if (intent.status === 'succeeded') {
-          return NextResponse.json({ error: 'This order is already paid', code: 'ORDER_PAID' }, { status: 409 })
-        }
-        // Some payment methods stay "processing" for days; the money is on its way
-        if (intent.status === 'processing') {
-          return NextResponse.json(
-            { error: 'Payment is already in progress for this order', code: 'PAYMENT_PROCESSING', reference: order.reference },
-            { status: 409 }
-          )
-        }
-        if (intent.status !== 'canceled') {
-          await stripe.paymentIntents.cancel(order.paymentRef)
-        }
+        result = await stopUnpaidIntent(order.paymentRef)
       } catch (err) {
         // A failure here must not release an order that might be paid
         console.error('[ORDER] Failed to cancel payment intent:', err)
         return NextResponse.json({ error: 'Could not confirm the payment state, please try again' }, { status: 503 })
+      }
+      // Paid, the webhook just has not arrived yet: never offer a second order
+      if (result === 'succeeded') {
+        return NextResponse.json({ error: 'This order is already paid', code: 'ORDER_PAID' }, { status: 409 })
+      }
+      // Some payment methods stay "processing" for days; the money is on its way
+      if (result === 'processing') {
+        return NextResponse.json(
+          { error: 'Payment is already in progress for this order', code: 'PAYMENT_PROCESSING', reference: order.reference },
+          { status: 409 }
+        )
       }
     }
 

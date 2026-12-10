@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { discountForPromo } from '@/lib/orders/pricing'
 import { db } from '@/lib/db'
 import { rateLimitByIp } from '@/lib/rate-limit'
 
@@ -52,18 +53,8 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
-    // Calculate discount
-    let discountCents = 0
-    if (promo.type === 'percentage') {
-      discountCents = Math.floor((subtotalCents * promo.value) / 100)
-      if (promo.maxDiscountCents) {
-        discountCents = Math.min(discountCents, promo.maxDiscountCents)
-      }
-    } else if (promo.type === 'fixed') {
-      discountCents = promo.value
-    } else if (promo.type === 'free_shipping') {
-      discountCents = 0 // Handled separately
-    }
+    // The same rule the order uses (free shipping is shown separately, so 0 here)
+    const discountCents = promo.type === 'free_shipping' ? 0 : discountForPromo(promo, subtotalCents, 0)
 
     return NextResponse.json({
       valid: true,
@@ -75,6 +66,7 @@ export async function POST(request: NextRequest) {
         value: promo.value,
         discountCents,
         maxDiscountCents: promo.maxDiscountCents,
+        minOrderCents: promo.minOrderCents,
       },
     })
   } catch (error) {

@@ -1,6 +1,7 @@
 import { Resend } from 'resend'
 import { config } from '@/lib/config'
 import { EMAIL_PREHEADERS, EMAIL_SUBJECTS, STATEMENT_DESCRIPTOR, withPreheader } from '@/lib/discretion'
+import { UNPAID_BANK_TRANSFER_DAYS, returnedLines } from '@/lib/orders/unpaid-limits'
 
 // Initialize Resend with API key
 const resendApiKey = config.resend.apiKey
@@ -253,6 +254,7 @@ export async function sendBankTransferInstructions(
         <div class="container">
           <h1>Hi ${customerName},</h1>
           <p>We have received your order. It will ship once your bank transfer is confirmed, which usually takes 1-2 business days.</p>
+          <p>Please send the transfer within ${UNPAID_BANK_TRANSFER_DAYS} days. After that the order is cancelled and its items released.</p>
 
           <p class="order-ref">Order #${orderReference}</p>
 
@@ -280,6 +282,54 @@ export async function sendBankTransferInstructions(
     `,
     'BANK_TRANSFER_INSTRUCTIONS',
     EMAIL_PREHEADERS.paymentInstructions
+  )
+}
+
+// ============================================
+// UNPAID ORDER CANCELLED
+// ============================================
+
+export async function sendUnpaidOrderCancelled(data: {
+  customerEmail: string
+  customerName: string
+  orderReference: string
+  returned: { points: boolean; giftCard: boolean; promoCode: boolean }
+}): Promise<{ success: boolean; error?: string }> {
+  const name = escapeHtml(data.customerName)
+  const reference = escapeHtml(data.orderReference)
+  const returnedHtml = returnedLines(data.returned).map((line) => `<p>${line}</p>`).join('')
+  return sendEmail(
+    data.customerEmail,
+    'calo. <orders@calo.one>',
+    EMAIL_SUBJECTS.unpaidOrderCancelled,
+    `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <style>
+          body { font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif; background: #F8F5F0; margin: 0; padding: 20px; }
+          .container { max-width: 600px; margin: 0 auto; background: white; padding: 40px; border: 1px solid #E8E2D9; }
+          h1 { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 300; color: #2C2C2C; font-size: 32px; margin: 0 0 20px 0; }
+          .order-ref { color: #C75B39; font-size: 14px; letter-spacing: 0.1em; margin-bottom: 20px; }
+          .footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #E8E2D9; font-size: 12px; color: #8B7D74; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <h1>Hi ${name},</h1>
+          <p class="order-ref">Order #${reference}</p>
+          <p>Your bank transfer did not reach us within ${UNPAID_BANK_TRANSFER_DAYS} days, so we have cancelled this order.</p>
+          ${returnedHtml}
+          <p>If you have already sent the money, reply to this email and we will sort it out.</p>
+          <div class="footer">
+            <p>The calo. team</p>
+          </div>
+        </div>
+      </body>
+      </html>
+    `,
+    'UNPAID_ORDER_CANCELLED',
+    EMAIL_PREHEADERS.unpaidOrderCancelled
   )
 }
 

@@ -36,6 +36,7 @@ export const EMAIL_SUBJECTS = {
   orderConfirmed: 'Your order is confirmed',
   shipped: 'Your order is on its way',
   paymentInstructions: 'Your payment details',
+  unpaidOrderCancelled: 'Your order has been cancelled',
 } as const
 
 /**
@@ -45,6 +46,7 @@ export const EMAIL_SUBJECTS = {
 export const EMAIL_PREHEADERS = {
   orderConfirmed: 'Thank you. Your order details are inside.',
   paymentInstructions: 'The details you need to complete your payment.',
+  unpaidOrderCancelled: 'We did not receive your payment in time.',
   welcome: 'Your account is ready.',
   passwordReset: 'A link to set a new password, valid for one hour.',
   verification: 'One quick step to confirm your email address.',

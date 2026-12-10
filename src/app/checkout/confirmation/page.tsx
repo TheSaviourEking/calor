@@ -4,6 +4,7 @@ import { Package, CheckCircle, AlertCircle } from 'lucide-react'
 import Link from 'next/link'
 import ClearCheckoutState from './ClearCheckoutState'
 import { confirmationView } from '@/lib/orders/confirmation'
+import { UNPAID_BANK_TRANSFER_DAYS } from '@/lib/orders/unpaid-limits'
 import { packagingNotice } from '@/lib/discretion'
 
 export const dynamic = 'force-dynamic'
@@ -98,7 +99,10 @@ export default async function ConfirmationPage({ searchParams }: PageProps) {
 
           <p className="font-body text-warm-gray text-base mb-8 max-w-md mx-auto">
             {view === 'awaiting_transfer' ? (
-              <>We&apos;ll ship it as soon as your bank transfer arrives. Payment instructions are in your email.</>
+              <>
+                We&apos;ll ship it as soon as your bank transfer arrives. Payment instructions are in your
+                email. Please send it within {UNPAID_BANK_TRANSFER_DAYS} days, or the order is cancelled.
+              </>
             ) : (
               <>Thank you for your order. We&apos;ll send you an email confirmation shortly.</>
             )}

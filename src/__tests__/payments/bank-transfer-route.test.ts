@@ -11,6 +11,16 @@ const { db, getSession, sendBankTransferInstructionsFor } = vi.hoisted(() => ({
 vi.mock('@/lib/db', () => ({ db }))
 vi.mock('@/lib/auth/session', () => ({ getSession }))
 vi.mock('@/lib/orders/lifecycle', () => ({ sendBankTransferInstructionsFor }))
+// The real stop-intent helper runs against a fake Stripe
+const { stopUnpaidIntent, retrieve } = vi.hoisted(() => {
+  const stopUnpaidIntent = vi.fn()
+  const retrieve = vi.fn(async (id: string) => {
+    const result = await stopUnpaidIntent(id)
+    return { id, status: result === 'stopped' ? 'requires_payment_method' : result }
+  })
+  return { stopUnpaidIntent, retrieve }
+})
+vi.mock('@/lib/payments/stripe', () => ({ stripe: { paymentIntents: { retrieve, cancel: vi.fn(async () => ({})) } } }))
 
 import { POST } from '@/app/api/payment/bank-transfer/route'
 
@@ -54,6 +64,51 @@ beforeEach(() => {
 
 afterEach(() => {
   delete process.env.BANK_TRANSFER_DETAILS
+})
+
+describe('POST /api/payment/bank-transfer: switching from card', () => {
+  const cardOrder = { ...guestOrder, paymentProvider: 'stripe', paymentRef: 'pi_1' }
+
+  it.each(['succeeded', 'processing'])('refuses while the card payment %s, and issues no bank details', async (state) => {
+    db.order.findUnique.mockResolvedValue(cardOrder)
+    stopUnpaidIntent.mockResolvedValue(state)
+    const res = await post({ orderId: 'ord_1', guestEmail: 'guest@example.com' })
+    expect(res.status).toBe(409)
+    expect(db.order.updateMany).not.toHaveBeenCalled()
+    expect(sendBankTransferInstructionsFor).not.toHaveBeenCalled()
+  })
+
+  it('refuses with 503 when Stripe cannot be reached', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    db.order.findUnique.mockResolvedValue(cardOrder)
+    stopUnpaidIntent.mockRejectedValue(new Error('stripe down'))
+    const res = await post({ orderId: 'ord_1', guestEmail: 'guest@example.com' })
+    expect(res.status).toBe(503)
+    expect(db.order.updateMany).not.toHaveBeenCalled()
+  })
+
+  it('stops the card payment, then issues bank details', async () => {
+    db.order.findUnique.mockResolvedValue(cardOrder)
+    stopUnpaidIntent.mockResolvedValue('stopped')
+    db.order.updateMany.mockResolvedValue({ count: 1 })
+    const res = await post({ orderId: 'ord_1', guestEmail: 'guest@example.com' })
+    expect(res.status).toBe(200)
+    expect(stopUnpaidIntent).toHaveBeenCalledWith('pi_1')
+    expect(stopUnpaidIntent.mock.invocationCallOrder[0]).toBeLessThan(db.order.updateMany.mock.invocationCallOrder[0])
+    expect(db.order.updateMany.mock.calls[0][0].where.paymentRef).toBe('pi_1')
+  })
+
+  it('refuses, safe to retry, when a stale tab started a new card payment meanwhile', async () => {
+    db.order.findUnique
+      .mockResolvedValueOnce(cardOrder)
+      .mockResolvedValueOnce({ status: 'PENDING', paymentProvider: 'stripe' })
+    stopUnpaidIntent.mockResolvedValue('stopped')
+    db.order.updateMany.mockResolvedValue({ count: 0 })
+    const res = await post({ orderId: 'ord_1', guestEmail: 'guest@example.com' })
+    expect(res.status).toBe(409)
+    expect((await res.json()).error).toBe('The payment for this order just changed. Please try again.')
+    expect(sendBankTransferInstructionsFor).not.toHaveBeenCalled()
+  })
 })
 
 describe('POST /api/payment/bank-transfer', () => {
@@ -116,6 +171,7 @@ describe('POST /api/payment/bank-transfer', () => {
       where: {
         id: 'ord_1',
         status: 'PENDING',
+        paymentRef: null,
         OR: [{ paymentProvider: null }, { paymentProvider: 'stripe' }],
       },
       data: {
