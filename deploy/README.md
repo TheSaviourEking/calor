@@ -179,7 +179,7 @@ then run the second command above once more. Do not reuse the one-time setup com
 
 ## 5. Timed jobs
 
-Four jobs run by themselves on production (not on staging). **The server's clock is UTC**, not
+Five jobs run by themselves on production (not on staging). **The server's clock is UTC**, not
 local time.
 
 | Job | When (UTC) | What it does |
@@ -188,6 +188,7 @@ local time.
 | `price-alerts` | 09:00 every day | emails customers whose watched product dropped in price |
 | `stock-alerts` | 00:00, 04:00, 08:00, 12:00, 16:00, 20:00 | emails customers waiting for a product to come back in stock |
 | `gift-cards` | 00:00 every day | sends gift cards that were scheduled for delivery |
+| `unpaid-orders` | quarter past every hour | cancels unpaid orders so their items, points, gift card money and promo codes go back: bank transfers after 7 days (the buyer gets an email), card checkouts after 24 hours (only once Stripe confirms nothing was paid) |
 
 Each run writes one line to the server's log. To read the latest lines:
 
@@ -198,7 +199,7 @@ ssh root@SERVER 'journalctl -t calor-job -n 20 --no-pager'
 A good line looks like `job=gift-cards env=production status=200 duration=1s`.
 
 To run one now, by hand (job names: `abandoned-cart`, `price-alerts`, `stock-alerts`,
-`gift-cards`):
+`gift-cards`, `unpaid-orders`):
 
 ```sh
 ssh root@SERVER "su -s /bin/sh deploy -c 'sh /srv/calor/current/deploy/run-job.sh production gift-cards'"

@@ -2,7 +2,7 @@
 # Runs one of Calor's timed jobs, on the server, as deploy (cron: deploy/calor-jobs.cron):
 #   /srv/calor/current/deploy/run-job.sh production <job>
 #   /srv/calor-staging/current/deploy/run-job.sh staging <job>   # staging: by hand only
-# <job>: abandoned-cart, price-alerts, stock-alerts or gift-cards (anything else: exit 2).
+# <job>: abandoned-cart, price-alerts, stock-alerts, gift-cards or unpaid-orders (anything else: exit 2).
 # It POSTs to http://127.0.0.1:3000/api/cron/<job> from inside the running web container
 # (`docker compose exec -T web bun -e ...`), with Authorization: Bearer <CRON_SECRET> read
 # there from the container's own environment, so the secret never appears on this host's
@@ -19,8 +19,8 @@ here=$(cd "$(dirname "$0")" && pwd -P)
 [ $# -eq 2 ] || refuse "usage: run-job.sh <production|staging> <job>"
 env_setup "$1" || refuse "environment must be production or staging"
 case "$2" in
-  abandoned-cart|price-alerts|stock-alerts|gift-cards) job=$2 ;;
-  *) refuse "job must be one of abandoned-cart price-alerts stock-alerts gift-cards" ;;
+  abandoned-cart|price-alerts|stock-alerts|gift-cards|unpaid-orders) job=$2 ;;
+  *) refuse "job must be one of abandoned-cart price-alerts stock-alerts gift-cards unpaid-orders" ;;
 esac
 check_env_file
 tag=$(cat "$env_dir/release" 2>/dev/null || true)

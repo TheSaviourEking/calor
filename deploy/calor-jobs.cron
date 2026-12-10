@@ -9,3 +9,5 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 0 9 * * * deploy sh /srv/calor/current/deploy/run-job.sh production price-alerts >/dev/null 2>&1
 0 */4 * * * deploy sh /srv/calor/current/deploy/run-job.sh production stock-alerts >/dev/null 2>&1
 0 0 * * * deploy sh /srv/calor/current/deploy/run-job.sh production gift-cards >/dev/null 2>&1
+# Cancels unpaid orders past their time (bank transfer 7 days, card checkout 24 hours)
+15 * * * * deploy sh /srv/calor/current/deploy/run-job.sh production unpaid-orders >/dev/null 2>&1
