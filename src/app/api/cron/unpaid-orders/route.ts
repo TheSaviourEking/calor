@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
   }
   try {
     const result = await expireUnpaidOrders()
-    console.log('[CRON] unpaid-orders', result)
+    console.warn('[CRON] unpaid-orders', result)
     return NextResponse.json({ success: true, ...result })
   } catch (error) {
     console.error('[CRON] unpaid-orders failed:', error)

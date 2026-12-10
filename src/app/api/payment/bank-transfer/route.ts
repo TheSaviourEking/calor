@@ -5,6 +5,7 @@ import { canAccessOrder } from '@/lib/orders/access'
 import { getBankDetails } from '@/lib/payments/methods'
 import { PaymentMethodLockedError } from '@/lib/payments/locked'
 import { sendBankTransferInstructionsFor } from '@/lib/orders/lifecycle'
+import { stopCardPaymentBeforeSwitch, SWITCH_REFUSED } from '@/lib/payments/stop-intent'
 
 export async function POST(request: NextRequest) {
   try {
@@ -35,6 +36,12 @@ export async function POST(request: NextRequest) {
     const bankDetails = getBankDetails(String(region))
     if (!bankDetails) {
       return NextResponse.json({ error: 'Bank transfer is not available' }, { status: 503 })
+    }
+
+    // A card payment started earlier is stopped first, or it could still be paid as well
+    const refused = await stopCardPaymentBeforeSwitch(order)
+    if (refused) {
+      return NextResponse.json({ error: SWITCH_REFUSED[refused].error }, { status: SWITCH_REFUSED[refused].status })
     }
 
     const paymentRef = `BT-${order.reference}`

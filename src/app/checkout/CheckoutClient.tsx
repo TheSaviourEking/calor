@@ -113,6 +113,7 @@ export default function CheckoutClient({
 
   // Calculate discounts
   const {
+    promoApplies,
     promoDiscount,
     giftCardDiscount,
     pointsDiscount,
@@ -153,6 +154,7 @@ export default function CheckoutClient({
         value: data.promo.value,
         discountCents: data.promo.discountCents,
         maxDiscountCents: data.promo.maxDiscountCents ?? null,
+        minOrderCents: data.promo.minOrderCents ?? null,
       });
 
       toast.success(`Promo code applied: ${data.promo.name}`);
@@ -219,7 +221,8 @@ export default function CheckoutClient({
       isAnonymousGift: isGift && isAnonymousGift,
       recipientEmail: isGift && isAnonymousGift ? recipientEmail : null,
       senderName: isGift && !isAnonymousGift ? senderName : null,
-      promoCodeId: promoCode?.id || null,
+      // A code below its minimum is not sent: the server would refuse the whole order
+      promoCodeId: promoCode && promoApplies ? promoCode.id : null,
       giftCardId: giftCard?.id || null,
       // The amounts shown, not the ones fixed when each was applied: the bag may have changed
       giftCardAppliedCents: giftCard ? giftCardDiscount : 0,
@@ -446,8 +449,9 @@ export default function CheckoutClient({
                             : promoCode.type === "free_shipping"
                               ? "Free shipping"
                               : formatPrice(promoCode.value)}
-                          {promoCode.type !== "free_shipping" &&
-                            ` (-${formatPrice(promoCode.discountCents)})`}
+                          {promoApplies
+                            ? promoCode.type !== "free_shipping" && ` (-${formatPrice(promoDiscount)})`
+                            : ` (needs an order of ${formatPrice(promoCode.minOrderCents ?? 0)})`}
                         </p>
                       </div>
                     </div>

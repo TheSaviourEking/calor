@@ -1,7 +1,7 @@
 import { Resend } from 'resend'
 import { config } from '@/lib/config'
 import { EMAIL_PREHEADERS, EMAIL_SUBJECTS, STATEMENT_DESCRIPTOR, withPreheader } from '@/lib/discretion'
-import { UNPAID_BANK_TRANSFER_DAYS } from '@/lib/orders/unpaid-limits'
+import { UNPAID_BANK_TRANSFER_DAYS, returnedLines } from '@/lib/orders/unpaid-limits'
 
 // Initialize Resend with API key
 const resendApiKey = config.resend.apiKey
@@ -293,9 +293,11 @@ export async function sendUnpaidOrderCancelled(data: {
   customerEmail: string
   customerName: string
   orderReference: string
+  returned: { points: boolean; giftCard: boolean; promoCode: boolean }
 }): Promise<{ success: boolean; error?: string }> {
   const name = escapeHtml(data.customerName)
   const reference = escapeHtml(data.orderReference)
+  const returnedHtml = returnedLines(data.returned).map((line) => `<p>${line}</p>`).join('')
   return sendEmail(
     data.customerEmail,
     'calo. <orders@calo.one>',
@@ -316,7 +318,8 @@ export async function sendUnpaidOrderCancelled(data: {
         <div class="container">
           <h1>Hi ${name},</h1>
           <p class="order-ref">Order #${reference}</p>
-          <p>Your bank transfer did not reach us within ${UNPAID_BANK_TRANSFER_DAYS} days, so we have cancelled this order. Any points, gift card balance or promo code it used are back in your account.</p>
+          <p>Your bank transfer did not reach us within ${UNPAID_BANK_TRANSFER_DAYS} days, so we have cancelled this order.</p>
+          ${returnedHtml}
           <p>If you have already sent the money, reply to this email and we will sort it out.</p>
           <div class="footer">
             <p>The calo. team</p>

@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
 const { db, cancelOrderAndRelease, sendUnpaidOrderCancelled, stopUnpaidIntent } = vi.hoisted(() => ({
-  db: { order: { findMany: vi.fn() } },
+  db: { order: { findMany: vi.fn() }, giftCardTransaction: { count: vi.fn() } },
   cancelOrderAndRelease: vi.fn(),
   sendUnpaidOrderCancelled: vi.fn(),
   stopUnpaidIntent: vi.fn(),
@@ -25,6 +25,8 @@ const bankOrder = {
   reference: 'CLBANK1',
   paymentRef: 'BT-CLBANK1',
   guestEmail: 'guest@example.com',
+  loyaltyPointsUsed: 0,
+  promotionId: null,
   customer: null,
 }
 
@@ -36,11 +38,12 @@ function orders(bank: unknown[], checkouts: unknown[]) {
 beforeEach(() => {
   vi.clearAllMocks()
   db.order.findMany.mockReset()
+  db.giftCardTransaction.count.mockResolvedValue(0)
   cancelOrderAndRelease.mockResolvedValue(true)
   sendUnpaidOrderCancelled.mockResolvedValue({ success: true })
   stopUnpaidIntent.mockResolvedValue('stopped')
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  vi.spyOn(console, 'log').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
 describe('expireUnpaidOrders', () => {
@@ -52,7 +55,8 @@ describe('expireUnpaidOrders', () => {
     expect(bankWhere).toEqual({
       status: 'PENDING',
       paymentProvider: 'bank_transfer',
-      createdAt: { lt: new Date(now.getTime() - 7 * 24 * HOUR) },
+      // From when the bank details were issued (the order's last change while it waits)
+      updatedAt: { lt: new Date(now.getTime() - 7 * 24 * HOUR) },
     })
     const checkoutWhere = db.order.findMany.mock.calls[1][0].where
     expect(checkoutWhere).toEqual({
@@ -73,8 +77,9 @@ describe('expireUnpaidOrders', () => {
       customerEmail: 'guest@example.com',
       customerName: 'there',
       orderReference: 'CLBANK1',
+      returned: { points: false, giftCard: false, promoCode: false },
     })
-    expect(result).toEqual({ bankTransfers: 1, checkouts: 0, skipped: 0, failed: 0 })
+    expect(result).toEqual({ bankTransfers: 1, checkouts: 0, skipped: 0, failed: 0, needsAttention: 0 })
   })
 
   it("emails a signed-in customer's own address and first name", async () => {
@@ -118,12 +123,49 @@ describe('expireUnpaidOrders', () => {
     expect(result.checkouts).toBe(1)
   })
 
-  it.each(['succeeded', 'processing'])('leaves a card checkout whose payment %s alone', async (state) => {
-    stopUnpaidIntent.mockResolvedValue(state)
+  it('leaves a card checkout whose payment is processing alone', async () => {
+    stopUnpaidIntent.mockResolvedValue('processing')
     orders([], [{ id: 'ord_card', paymentProvider: 'stripe', paymentRef: 'pi_1' }])
     const result = await expireUnpaidOrders(now)
     expect(cancelOrderAndRelease).not.toHaveBeenCalled()
     expect(result.skipped).toBe(1)
+  })
+
+  it('reports, and never cancels, a card checkout Stripe says is paid (its webhook never came)', async () => {
+    stopUnpaidIntent.mockResolvedValue('succeeded')
+    orders([], [{ id: 'ord_card', reference: 'CLCARD1', paymentProvider: 'stripe', paymentRef: 'pi_1' }])
+    const result = await expireUnpaidOrders(now)
+    expect(cancelOrderAndRelease).not.toHaveBeenCalled()
+    expect(result.needsAttention).toBe(1)
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('Paid at Stripe but still PENDING'), {
+      orderId: 'ord_card',
+      reference: 'CLCARD1',
+    })
+  })
+
+  it('tells the buyer only what the order actually gives back', async () => {
+    db.giftCardTransaction.count.mockResolvedValue(1)
+    orders([{ ...bankOrder, loyaltyPointsUsed: 300, promotionId: 'promo_1' }], [])
+    await expireUnpaidOrders(now)
+    expect(db.giftCardTransaction.count).toHaveBeenCalledWith({ where: { orderId: 'ord_bank', type: 'redemption' } })
+    expect(sendUnpaidOrderCancelled.mock.calls[0][0].returned).toEqual({ points: true, giftCard: true, promoCode: true })
+  })
+
+  it('pages past orders it leaves alone, so they never block newer ones', async () => {
+    stopUnpaidIntent.mockResolvedValue('processing')
+    const stuck = Array.from({ length: 100 }, (_, i) => ({
+      id: `ord_${String(i).padStart(3, '0')}`,
+      paymentProvider: 'stripe',
+      paymentRef: `pi_${i}`,
+    }))
+    db.order.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(stuck)
+      .mockResolvedValueOnce([{ id: 'ord_new', paymentProvider: null, paymentRef: null }])
+    const result = await expireUnpaidOrders(now)
+    expect(db.order.findMany.mock.calls[2][0]).toMatchObject({ cursor: { id: 'ord_099' }, skip: 1 })
+    expect(cancelOrderAndRelease).toHaveBeenCalledWith('ord_new', null)
+    expect(result).toMatchObject({ checkouts: 1, skipped: 100 })
   })
 
   it('releases nothing when Stripe cannot be reached, and carries on with the rest', async () => {
@@ -135,7 +177,7 @@ describe('expireUnpaidOrders', () => {
     const result = await expireUnpaidOrders(now)
     expect(cancelOrderAndRelease).toHaveBeenCalledTimes(1)
     expect(cancelOrderAndRelease).toHaveBeenCalledWith('ord_none', null)
-    expect(result).toEqual({ bankTransfers: 0, checkouts: 1, skipped: 0, failed: 1 })
+    expect(result).toEqual({ bankTransfers: 0, checkouts: 1, skipped: 0, failed: 1, needsAttention: 0 })
   })
 })
 
@@ -155,6 +197,20 @@ describe('POST /api/cron/unpaid-orders', () => {
     orders([bankOrder], [])
     const res = await call('Bearer test-secret')
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ success: true, bankTransfers: 1, checkouts: 0, skipped: 0, failed: 0 })
+    expect(await res.json()).toEqual({ success: true, bankTransfers: 1, checkouts: 0, skipped: 0, failed: 0, needsAttention: 0 })
+  })
+})
+
+describe('the cancellation email', () => {
+  it('says only what came back, and nothing for an order that used no discounts', async () => {
+    const { returnedLines } = await import('@/lib/orders/unpaid-limits')
+    expect(returnedLines({ points: false, giftCard: false, promoCode: false })).toEqual([])
+    expect(returnedLines({ points: false, giftCard: true, promoCode: false })).toEqual([
+      'The gift card money it used is back on your gift card.',
+    ])
+    expect(returnedLines({ points: true, giftCard: false, promoCode: true })).toEqual([
+      'The loyalty points it used are back in your account.',
+      'The promo code it used can be used again.',
+    ])
   })
 })

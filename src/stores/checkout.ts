@@ -10,6 +10,7 @@ export interface AppliedPromo {
   value: number
   discountCents: number
   maxDiscountCents?: number | null
+  minOrderCents?: number | null
 }
 
 export interface AppliedGiftCard {
@@ -44,6 +45,8 @@ interface CheckoutState {
   // points, then gift card, each only up to what is left to pay. Free shipping covers
   // shipping only, never gift wrapping.
   getTotalDiscount: (subtotal: number, shipping: number, wrapping: number) => {
+    // False when the bag is below the promo's minimum: the server would refuse it
+    promoApplies: boolean
     promoDiscount: number
     giftCardDiscount: number
     pointsDiscount: number
@@ -95,7 +98,9 @@ export const useCheckoutStore = create<CheckoutState>()(
 
       getTotalDiscount: (subtotal, shipping, wrapping) => {
         const state = get()
-        const promoDiscount = state.promoCode ? discountForPromo(state.promoCode, subtotal, shipping) : 0
+        const minimum = state.promoCode?.minOrderCents ?? null
+        const promoApplies = !!state.promoCode && (minimum === null || subtotal >= minimum)
+        const promoDiscount = promoApplies && state.promoCode ? discountForPromo(state.promoCode, subtotal, shipping) : 0
         let remaining = Math.max(0, subtotal + shipping + wrapping - promoDiscount)
 
         const pointsDiscount = state.loyaltyPoints ? Math.min(state.loyaltyPoints.pointsUsed, remaining) : 0
@@ -104,11 +109,15 @@ export const useCheckoutStore = create<CheckoutState>()(
         const giftCardDiscount = state.giftCard ? Math.min(state.giftCard.balanceCents, remaining) : 0
         remaining -= giftCardDiscount
 
-        return { promoDiscount, giftCardDiscount, pointsDiscount, total: remaining }
+        return { promoApplies, promoDiscount, giftCardDiscount, pointsDiscount, total: remaining }
       },
     }),
     {
       name: 'calor-checkout',
+      // Version 1 (2026-12-10): discounts saved before the estimate matched the server are
+      // dropped once, so none is shown with an outdated amount; the buyer applies them again
+      version: 1,
+      migrate: () => ({ promoCode: null, giftCard: null, loyaltyPoints: null, availablePoints: 0 }),
     }
   )
 )

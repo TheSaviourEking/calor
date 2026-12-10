@@ -110,6 +110,31 @@ describe('checkout estimate', () => {
     expect(estimate.total).toBe(2000 + 550)
   })
 
+  it('a promo below its minimum order takes nothing off and is not sent, matching a server order without it', () => {
+    useCheckoutStore.getState().applyPromo({ ...promos[3]!, minOrderCents: 5000 })
+    const estimate = useCheckoutStore.getState().getTotalDiscount(2000, FLAT_SHIPPING_CENTS, 0)
+    expect(estimate.promoApplies).toBe(false)
+    expect(estimate.promoDiscount).toBe(0)
+    const server = serverTotal({ subtotal: 2000, wrapping: 0, promo: null, points: 0, giftCardBalance: null, giftCardRequested: 0 })
+    expect(estimate.total).toBe(server.totalCents)
+
+    const above = useCheckoutStore.getState().getTotalDiscount(6000, FLAT_SHIPPING_CENTS, 0)
+    expect(above.promoApplies).toBe(true)
+    expect(above.promoDiscount).toBe(500)
+  })
+
+  it('drops discounts saved by the earlier version of the store', () => {
+    const persist = (useCheckoutStore as unknown as { persist: { getOptions: () => { version?: number; migrate?: (s: unknown, v: number) => unknown } } }).persist
+    const options = persist.getOptions()
+    expect(options.version).toBe(1)
+    expect(options.migrate?.({ promoCode: { id: 'old' }, referralDiscount: 500 }, 0)).toEqual({
+      promoCode: null,
+      giftCard: null,
+      loyaltyPoints: null,
+      availablePoints: 0,
+    })
+  })
+
   it('a percentage promo stops at its maximum', () => {
     useCheckoutStore.getState().applyPromo(promos[2]!)
     expect(useCheckoutStore.getState().getTotalDiscount(12000, 0, 0).promoDiscount).toBe(1500)

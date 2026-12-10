@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createCryptoCharge } from '@/lib/payments/coinbase'
+import { stopCardPaymentBeforeSwitch, SWITCH_REFUSED } from '@/lib/payments/stop-intent'
 import { PaymentMethodLockedError } from '@/lib/payments/locked'
 import { getSession } from '@/lib/auth/session'
 import { db } from '@/lib/db'
@@ -28,6 +29,12 @@ export async function POST(request: NextRequest) {
 
     if (order.status !== 'PENDING') {
       return NextResponse.json({ error: 'This order can no longer be paid' }, { status: 409 })
+    }
+
+    // A card payment started earlier is stopped first, or it could still be paid as well
+    const refused = await stopCardPaymentBeforeSwitch(order)
+    if (refused) {
+      return NextResponse.json({ error: SWITCH_REFUSED[refused].error }, { status: SWITCH_REFUSED[refused].status })
     }
 
     const result = await createCryptoCharge(orderId)
