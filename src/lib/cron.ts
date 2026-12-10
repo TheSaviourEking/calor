@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'crypto'
 
-// Cron endpoints are called by the VPS crontab with
-// `Authorization: Bearer $CRON_SECRET` (see scripts/setup-crontab.sh).
+// Cron endpoints are called by the server crontab with
+// `Authorization: Bearer $CRON_SECRET` (see deploy/calor-jobs.cron).
 // Fails closed: with no secret configured, nothing is authorized.
 
 function digest(value: string): Buffer {

@@ -8,7 +8,8 @@
 # FAIL per check and exits 1 if any check failed. Only reads; it sends no cookies and posts nothing.
 #   noindex: every page sends "x-robots-tag: noindex, nofollow"; robots.txt is the two-line version;
 #            /sitemap.xml is 404; one product is found from the /shop HTML.
-#   index:   INDEX pages send no x-robots-tag, /account/orders still sends noindex, nofollow;
+#   index:   INDEX pages send no x-robots-tag, /account/orders answers 2xx or 3xx and still sends
+#            noindex, nofollow;
 #            robots.txt has the Sitemap line; /sitemap.xml is 200; one product is found from it.
 set -u
 
@@ -45,6 +46,15 @@ fetch() {
   tr 'A-Z' 'a-z' <"$work/h.raw" 2>/dev/null | tr -d '\r' >"$work/h"
 }
 robots_header() { grep '^x-robots-tag:' "$work/h" | head -1 | sed 's/^x-robots-tag: *//'; }
+# unescape: stdin to stdout with the HTML escapes of & ' " < > turned back into the characters;
+# &amp; last, so "&amp;lt;" becomes "&lt;", not "<".
+unescape() {
+  sed -e 's/&lt;/</g; s/&#60;/</g; s/&#x3[cC];/</g' \
+    -e 's/&gt;/>/g; s/&#62;/>/g; s/&#x3[eE];/>/g' \
+    -e 's/&quot;/"/g; s/&#34;/"/g; s/&#x22;/"/g' \
+    -e "s/&#x27;/'/g; s/&#39;/'/g; s/&apos;/'/g" \
+    -e 's/&#38;/\&/g; s/&#x26;/\&/g; s/&amp;/\&/g'
+}
 
 # check_page <label> <ua> <path> <expected status>: status, and x-robots-tag per mode
 check_status() {
@@ -70,7 +80,7 @@ else
   code=$(fetch "$ua_googlebot" /shop)
   product=$(grep -o 'href="/product/[^"#?]*"' "$work/b" | head -1 | sed 's#href="##; s#"$##')
 fi
-if [ -n "$product" ]; then pass "found a product: $product"; else fail "no product found ($mode)"; fi
+if [ -n "$product" ]; then pass "found a product: $product"; else fail "no product found ($mode, status $code)"; fi
 
 for ua_name in googlebot gptbot; do
   if [ "$ua_name" = googlebot ]; then ua=$ua_googlebot; else ua=$ua_gptbot; fi
@@ -85,11 +95,13 @@ for ua_name in googlebot gptbot; do
     if [ "$code" = 200 ]; then pass "$ua_name $product -> 200"; else fail "$ua_name $product -> $code (want 200)"; fi
     check_header "$ua_name" "$product" "$page_header"
     # The product name is the <title> up to " | calo."; it must be in the body (the h1 and the markup).
-    # Next emits the HTML on one line, so count occurrences (grep -o), not lines. The title is taken
-    # still HTML-escaped, and the body escapes the same way, so names with & or ' compare equal.
-    title=$(tr '\n' ' ' <"$work/b" | sed -n 's#.*<title>\([^<]*\)</title>.*#\1#p' | head -1)
+    # Next emits the HTML on one line, so count occurrences (grep -o), not lines. A name with & ' " < >
+    # is escaped, and not always the same way in the title, the h1 and the JSON-LD (&#x27; or &#39;,
+    # or not at all), so the title and the body are both unescaped before they are compared.
+    title=$(tr '\n' ' ' <"$work/b" | sed -n 's#.*<title>\([^<]*\)</title>.*#\1#p' | head -1 | unescape)
+    unescape <"$work/b" >"$work/b.text"
     name=${title%% | calo.}
-    if [ -n "$name" ] && [ "$name" != "$title" ] && [ "$(grep -o -F -- "$name" "$work/b" | wc -l | tr -d " ")" -ge 2 ]; then
+    if [ -n "$name" ] && [ "$name" != "$title" ] && [ "$(grep -o -F -- "$name" "$work/b.text" | wc -l | tr -d " ")" -ge 2 ]; then
       pass "$ua_name $product body carries the name '$name'"
     else
       fail "$ua_name $product body does not carry the name (title '$title')"
@@ -117,7 +129,12 @@ for ua_name in googlebot gptbot; do
 
   if [ "$mode" = index ]; then
     check_status "$ua_name" "$ua" /sitemap.xml 200
-    fetch "$ua" /account/orders >/dev/null
+    # Signed out it is a page or a redirect to sign in; a 5xx would carry the header and hide a fault.
+    code=$(fetch "$ua" /account/orders)
+    case "$code" in
+      2?? | 3??) pass "$ua_name /account/orders -> $code" ;;
+      *) fail "$ua_name /account/orders -> $code (want 2xx or 3xx)" ;;
+    esac
     check_header "$ua_name" /account/orders 'noindex, nofollow'
   else
     check_status "$ua_name" "$ua" /sitemap.xml 404

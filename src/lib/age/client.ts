@@ -10,7 +10,12 @@ function subscribe(onChange: () => void): () => void {
   return () => window.removeEventListener(ADULT_CONFIRMED_EVENT, onChange)
 }
 
-const getSnapshot = () => document.documentElement.hasAttribute('data-adult')
+/** The age answer as this page knows it now (<html data-adult>), for code outside render. */
+export function isAdultConfirmed(): boolean {
+  return document.documentElement.hasAttribute('data-adult')
+}
+
+const getSnapshot = isAdultConfirmed
 const getServerSnapshot = () => false
 
 export function useAdultConfirmed(): boolean {

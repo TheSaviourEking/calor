@@ -86,6 +86,15 @@ describe('unknown records answer 404', () => {
     expect(notFound).not.toHaveBeenCalled()
   })
 
+  it('category page counts only published products for its "N products" label', async () => {
+    db.category.findUnique.mockResolvedValue({
+      slug: 'massage', name: 'Massage', description: null, _count: { products: 2 },
+    })
+    await expect(CategoryPage({ params: p({ category: 'massage' }) })).resolves.toBeTruthy()
+    const count = db.category.findUnique.mock.calls[0][0].include._count
+    expect(count).toEqual({ select: { products: { where: { published: true } } } })
+  })
+
   it('order: missing', async () => {
     await expect(OrderPage({ params: p({ reference: 'X' }) })).rejects.toBe(NOT_FOUND)
   })

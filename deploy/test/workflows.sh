@@ -13,6 +13,7 @@
 #     checkout of workflow_run.head_sha, the is-ancestor check against origin/staging;
 #   - Deploy Calor production: workflow_dispatch only, the job only from main;
 #   - both deploys: concurrency deploy-calor-<env> without cancelling, the key removed if: always();
+#     the ship step (run with a stub ship.sh) refuses a DEPLOY_HOST that holds a line break;
 #   - CI: only pull request runs cancel (a workflow_call or push run never does).
 # Single quotes around ${{ }} and sh -c scripts are on purpose.
 # shellcheck disable=SC2016
@@ -36,6 +37,21 @@ yq() { # yq <expression> <file relative to the repo root>
   docker run --rm -v "$root:/r:ro" -w /r "$yq_img" "$@"
 }
 oneline() { tr '\n' ' ' | tr -s ' '; }
+nl=$(printf '\nx'); nl=${nl%x}
+cr=$(printf '\r')
+# ships <run script> <DEPLOY_HOST>: runs the step's script as GitHub does (bash -e), in a temp dir
+# with a stub deploy/ship.sh; true when the stub ran (the step would have shipped).
+ships() {
+  sd=$(mktemp -d "${TMPDIR:-/tmp}/wf-ship.XXXXXX")
+  mkdir -p "$sd/deploy"
+  printf '#!/bin/sh\n: > "%s/shipped"\n' "$sd" > "$sd/deploy/ship.sh"
+  chmod 755 "$sd/deploy/ship.sh"
+  (cd "$sd" && DEPLOY_HOST=$2 RUNNER_TEMP=$sd SHA12=000000000000 bash -e -c "$1" >/dev/null 2>&1) || true
+  sr=1; [ -e "$sd/shipped" ] && sr=0
+  rm -rf "$sd"
+  return "$sr"
+}
+refuses() { ! ships "$@"; }
 
 docker image inspect "$yq_img" >/dev/null 2>&1 || docker pull -q "$yq_img" >/dev/null
 
@@ -119,6 +135,17 @@ for pair in "$stg:staging" "$prd:production"; do
     [ "$(yq '.jobs.deploy.steps[] | select(has("run")) | select(.run | test("build-images.sh")) | .env.BUILD_PLATFORM' "$f")" = linux/amd64 ]
   check "$e: ships to $e" sh -c 'printf "%s" "$0" | grep -q "deploy/ship.sh \"deploy@\$DEPLOY_HOST\" \"\$SHA12\" $1\$"' \
     "$(yq '.jobs.deploy.steps[] | select(has("run")) | .run' "$f")" "$e"
+  # The ship step run as GitHub runs it (bash -e), with a stub deploy/ship.sh: it ships to a
+  # good DEPLOY_HOST and refuses one with a line break, whichever line holds the good host.
+  ship_run=$(yq '.jobs.deploy.steps[] | select(has("run")) | select(.run | test("deploy/ship.sh")) | .run' "$f")
+  for h in 203.0.113.10 calo.example; do
+    check "$e: ships to DEPLOY_HOST '$h'" ships "$ship_run" "$h"
+  done
+  check "$e: refuses a DEPLOY_HOST of two lines, the first good" refuses "$ship_run" "203.0.113.10${nl}evil"
+  check "$e: refuses a DEPLOY_HOST of two lines, the second good" refuses "$ship_run" "evil${nl}203.0.113.10"
+  check "$e: refuses a DEPLOY_HOST with a trailing newline" refuses "$ship_run" "203.0.113.10${nl}"
+  check "$e: refuses a DEPLOY_HOST with a trailing CR" refuses "$ship_run" "203.0.113.10${cr}"
+  check "$e: refuses an empty DEPLOY_HOST" refuses "$ship_run" ""
 done
 
 # --- CI -----------------------------------------------------------------------------------------------

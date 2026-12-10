@@ -3,7 +3,7 @@
 import { useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 import { confirmAdult } from '@/lib/age/client'
 
-/** Focus would be lost when the line hides, so hand it to the page. */
+/** Focus would be lost when the line hides, so hand it to the page (globals.css hides the ring on main). */
 function moveFocusToPage(): void {
   const main = document.querySelector<HTMLElement>('main')
   if (main) {

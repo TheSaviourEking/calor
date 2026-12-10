@@ -24,6 +24,7 @@ import Link from "next/link";
 import PrivacyReceipt from "@/components/checkout/PrivacyReceipt";
 import { packagingNotice } from "@/lib/discretion";
 import AdultConfirmInline from "@/components/age/AdultConfirmInline";
+import { isAdultConfirmed } from "@/lib/age/client";
 
 // Stripe public key (test mode)
 const stripePromise = loadStripe(
@@ -33,6 +34,41 @@ const stripePromise = loadStripe(
 // The unpaid order this browser tab last created, so it can be released if
 // the buyer comes back and places the order again
 const PENDING_ORDER_KEY = "calor_checkout_order";
+
+interface CreatedOrder {
+  id: string;
+  totalCents: number;
+  status: string;
+}
+
+/** Release an unpaid order. A failure is fine: it may already be paid or cancelled. */
+function releaseOrder(id: string, guestEmail: string | null): Promise<void> {
+  return fetch(`/api/orders/${id}/cancel`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ guestEmail }),
+  }).then(
+    () => {},
+    () => {},
+  );
+}
+
+function readPendingOrder(): string | null {
+  try {
+    return sessionStorage.getItem(PENDING_ORDER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writePendingOrder(id: string | null): void {
+  try {
+    if (id) sessionStorage.setItem(PENDING_ORDER_KEY, id);
+    else sessionStorage.removeItem(PENDING_ORDER_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 
 const paymentMethods = [
   {
@@ -264,9 +300,9 @@ export default function PaymentPage() {
     }
   }, [router]);
 
-  // Create order when component mounts
+  // Create the order; a failure sets the error (or asks the age question) and returns null
   const createOrder = useCallback(
-    async (paymentMethod: string) => {
+    async (paymentMethod: string): Promise<CreatedOrder | null> => {
       if (!checkoutData) return null;
 
       try {
@@ -310,7 +346,7 @@ export default function PaymentPage() {
         if (!response.ok)
           throw new Error(data.error || "Failed to create order");
 
-        return data.order;
+        return data.order as CreatedOrder;
       } catch (err) {
         console.error("Order creation error:", err);
         setError(
@@ -353,26 +389,23 @@ export default function PaymentPage() {
       // Create the order once; switching payment method reuses it
       let currentOrderId = orderId;
       if (!currentOrderId) {
-        // A reload or a trip back to shipping loses the order id: release the
-        // previous unpaid order so it does not keep its stock reserved
-        let previousId: string | null = null;
-        try {
-          previousId = sessionStorage.getItem(PENDING_ORDER_KEY);
-        } catch {
-          /* ignore */
+        // Ask the age question before anything else: an unanswered question must not cost the
+        // buyer the unpaid order a previous visit left behind
+        if (!isAdultConfirmed()) {
+          setAgeRequired(true);
+          setIsProcessing(false);
+          return;
         }
+
+        // A reload or a trip back to shipping loses the order id: release the previous unpaid
+        // order FIRST. It still holds the buyer's loyalty points, gift card balance, promo use
+        // and stock, and pricing quietly gives the new order only what is left (a higher total).
+        // If the server still asks the age question (the answer expired since the check above),
+        // the previous order is already released; the buyer answers and a new one is created.
+        const previousId = readPendingOrder();
         if (previousId) {
-          // A failure is fine: the old order may already be paid or cancelled
-          await fetch(`/api/orders/${previousId}/cancel`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ guestEmail: checkoutData.email || null }),
-          }).catch(() => {});
-          try {
-            sessionStorage.removeItem(PENDING_ORDER_KEY);
-          } catch {
-            /* ignore */
-          }
+          await releaseOrder(previousId, checkoutData.email || null);
+          writePendingOrder(null);
         }
 
         const order = await createOrder(method);
@@ -381,13 +414,9 @@ export default function PaymentPage() {
           return;
         }
 
-        currentOrderId = order.id as string;
+        currentOrderId = order.id;
         setOrderId(currentOrderId);
-        try {
-          sessionStorage.setItem(PENDING_ORDER_KEY, currentOrderId);
-        } catch {
-          /* ignore */
-        }
+        writePendingOrder(currentOrderId);
         setOrderTotalCents(order.totalCents);
 
         // Fully covered by gift card or points: nothing left to pay

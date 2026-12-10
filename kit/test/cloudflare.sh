@@ -69,7 +69,18 @@ docker save caddy:2.10.2-alpine alpine:3.22 | docker exec -i "$edge" docker load
 in_dind '
 set -eu
 apk add -q --no-cache ipset curl >/dev/null 2>&1 || { echo "apk add ipset curl failed"; exit 1; }
-printf "#!/bin/sh\necho \"\$*\" >> /tmp/systemctl.calls\n" > /usr/local/sbin/systemctl
+# systemctl stand-in: records its arguments; starting the unit runs its apply, as systemd would.
+cat > /usr/local/sbin/systemctl <<"EOF"
+#!/bin/sh
+echo "$*" >> /tmp/systemctl.calls
+case "$*" in
+  "enable --now server-kit-firewall.service"|"start server-kit-firewall.service")
+    rc=0
+    timeout 30 sh /kit/cloudflare.sh apply >> /tmp/unit.log 2>&1 || rc=$?
+    echo "unit apply exit $rc" >> /tmp/unit.log
+    exit "$rc" ;;
+esac
+EOF
 chmod 755 /usr/local/sbin/systemctl
 mkdir -p /srv/edge/sites /srv/edge/global.d /etc/server-kit/tls
 chmod 700 /srv/edge/sites /etc/server-kit /etc/server-kit/tls
@@ -115,6 +126,7 @@ list 10.203.0.0/25
 rc2=0; cf enable > "$work/out" 2>&1 || rc2=$?
 check "enable: exit 0" [ "$rc2" -eq 0 ]
 [ "$rc2" -eq 0 ] || sed 's/^/  | /' "$work/out"
+check "enable: the unit's apply got the lock and succeeded" in_dind 'grep -qx "unit apply exit 0" /tmp/unit.log'
 check "snippet in global.d, mode 644" sh -c '[ "$(docker exec "$0" stat -c %a /srv/edge/global.d/cloudflare.caddy)" = 644 ]' "$edge"
 check "snippet trusts the list and reads CF-Connecting-IP" in_dind 'grep -q "trusted_proxies static 10.203.0.0/25 10.250.1.0/24" /srv/edge/global.d/cloudflare.caddy && grep -q "client_ip_headers CF-Connecting-IP" /srv/edge/global.d/cloudflare.caddy'
 check "9 tagged rules in Docker's own DOCKER-USER, first in the chain" in_dind '[ "$(iptables -S DOCKER-USER | sed -n 2,10p | grep -c server-kit-cf)" -eq 9 ]'

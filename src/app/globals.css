@@ -349,6 +349,13 @@ body {
   padding-bottom: var(--age-line-offset);
 }
 
+/* After Yes the line hides and its handler hands focus to <main> (tabindex=-1, never in the
+   tab order). That focus comes from script, so it shows no ring. */
+main[tabindex="-1"]:focus,
+main[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
 @keyframes age-line-in {
   from { opacity: 0; }
   to { opacity: 1; }

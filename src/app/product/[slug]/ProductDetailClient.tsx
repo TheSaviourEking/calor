@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { visibleBadge } from "@/lib/badges";
+import { shownBadge } from "@/lib/badges";
 import { isPurchasable } from "@/lib/catalog/availability";
 import {
   Heart,
@@ -399,12 +399,7 @@ export default function ProductDetailClient({
     }
   };
 
-  const badgeStyles: Record<string, string> = {
-    bestseller: "bg-terracotta text-warm-white",
-    new: "bg-charcoal text-warm-white",
-    sale: "bg-ember text-warm-white",
-    "editors-pick": "bg-gold text-charcoal",
-  };
+  const badge = shownBadge(product.badge);
 
   return (
     <div className="min-h-screen pt-20">
@@ -440,11 +435,11 @@ export default function ProductDetailClient({
           <div>
             {/* Main Media */}
             <div className="aspect-square bg-gradient-to-br from-cream to-sand mb-4 relative overflow-hidden">
-              {product.badge && visibleBadge(product.badge) && (
+              {badge && (
                 <span
-                  className={`absolute top-4 left-4 z-10 px-3 py-1 text-xs font-body uppercase tracking-wider ${badgeStyles[product.badge] || "bg-charcoal text-warm-white"}`}
+                  className={`absolute top-4 left-4 z-10 px-3 py-1 text-xs font-body uppercase tracking-wider ${badge.className}`}
                 >
-                  {product.badge.replace("-", " ")}
+                  {badge.label}
                 </span>
               )}
               {isOutOfStock && (

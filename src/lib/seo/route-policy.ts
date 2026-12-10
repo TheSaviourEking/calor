@@ -91,6 +91,8 @@ const RULES: readonly Rule[] = [
   { pattern: '/reset-password', cls: 'private' },
   { pattern: '/verify-email', cls: 'private' },
   { pattern: '/age-gate', cls: 'private' },
+  // The proxy's rewrite target for switched-off pages (SWITCHED_OFF_REWRITE); renders the 404.
+  { pattern: '/_switched-off', cls: 'private' },
   { pattern: '/api/*', cls: 'private' },
 ]
 

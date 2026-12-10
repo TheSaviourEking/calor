@@ -137,12 +137,17 @@ describe('titles', () => {
     const files = [...sourceFiles(APP), join(ROOT, 'src', 'lib', 'public-metadata.ts')]
     const offenders: string[] = []
     const titleValue = /\btitle\s*:\s*(['"`])((?:(?!\1).)*)\1/g
+    const scanned: string[] = []
     for (const f of files) {
       const text = readFileSync(f, 'utf8')
       for (const m of text.matchAll(titleValue)) {
+        scanned.push(m[2])
         if (/\|\s*calo\.|Cal\u014Dr/.test(m[2])) offenders.push(`${relative(ROOT, f)}: ${m[2]}`)
       }
     }
+    // Guard against a vacuous pass (wrong directory, broken pattern): about 150 titles today.
+    expect(scanned.length).toBeGreaterThanOrEqual(100)
+    expect(scanned).toContain('Shop')
     expect(offenders).toEqual([])
   })
 
@@ -260,6 +265,16 @@ describe('product metadata', () => {
     expect(d.length).toBeLessThanOrEqual(155)
     expect(words.startsWith(d)).toBe(true)
     expect(words[d.length]).toBe(' ')
+  })
+
+  it('a whitespace-only short description falls through to the full description', async () => {
+    const m = await meta(product({ shortDescription: '  \n\t ', fullDescription: 'Warm oil for slow evenings.' }))
+    expect(m.description).toBe('Warm oil for slow evenings.')
+  })
+
+  it('a whitespace-only meta description falls through, and kept text is trimmed', async () => {
+    const m = await meta(product({ metaDescription: '   ', shortDescription: '  Warm rose massage oil.  ' }))
+    expect(m.description).toBe('Warm rose massage oil.')
   })
 
   it('a Kink & Fetish product is noindex', async () => {

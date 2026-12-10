@@ -81,6 +81,18 @@ describe('untrue claims are gone from the source', () => {
     expect(src).not.toMatch(/calor_cart|calor_wishlist|calor_locale|theme_preference/)
   })
 
+  it('the cookie policy claims no preference, analytics or marketing cookies', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'src/app/legal/cookies/page.tsx'), 'utf8')
+    expect(src).not.toMatch(/Preference Cookies|Analytics Cookies|Marketing Cookies/)
+    expect(src).not.toMatch(/understanding how you use our site|remember your bag/i)
+    expect(src).toMatch(/no analytics or marketing cookies/i)
+  })
+
+  it('the subscription plans carry no "Most Popular" label nothing backs', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'src/app/subscriptions/SubscriptionsClient.tsx'), 'utf8')
+    expect(src).not.toMatch(/Most Popular/i)
+  })
+
   it('src/app/education stays deleted', () => {
     expect(fs.existsSync(path.join(ROOT, 'src/app/education'))).toBe(false)
   })
@@ -131,12 +143,16 @@ describe('bestseller claim helper', () => {
     ]) {
       expect(fs.readFileSync(path.join(ROOT, f), 'utf8').toLowerCase()).not.toContain('bestseller')
     }
+    // shownBadge (src/lib/badges.ts) wraps visibleBadge; badges.test.tsx renders both. Every
+    // badge site uses it, with no inline badge pattern or colour table of its own.
     for (const f of [
-      'src/components/search/SearchResults.tsx',
       'src/components/product/ProductCard.tsx',
       'src/app/product/[slug]/ProductDetailClient.tsx',
+      'src/components/search/SearchResults.tsx',
     ]) {
-      expect(fs.readFileSync(path.join(ROOT, f), 'utf8')).toContain('visibleBadge(')
+      const src = fs.readFileSync(path.join(ROOT, f), 'utf8')
+      expect(src).toContain('shownBadge(')
+      expect(src).not.toMatch(/visibleBadge\(|badgeStyles/)
     }
   })
 })

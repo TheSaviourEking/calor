@@ -106,8 +106,9 @@ Open [http://localhost:3000](http://localhost:3000)
 
 | Document | Purpose |
 |----------|---------|
-| [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md) | Accounts, env vars and go-live steps |
-| [PROD_CHECKLIST.md](./PROD_CHECKLIST.md) | Production readiness checklist |
+| [deploy/README.md](./deploy/README.md) | Server runbook: deploys, rollback, backups, cron jobs |
+| [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md) | Historical launch checklist |
+| [PROD_CHECKLIST.md](./PROD_CHECKLIST.md) | Historical readiness checklist |
 | [worklog.md](./worklog.md) | Development history |
 
 ---
@@ -169,19 +170,11 @@ bun run build:services  # Compile the support-chat and live-stream binaries to d
 
 ## Deployment
 
-Production is `calo.one`; staging is `staging.calo.one`.
+Production is `calo.one`; staging is `staging.calo.one`. Both run on one server with Docker Compose behind Caddy: the web app, the support-chat and live-stream services, the database and Redis. Production runs two copies of the web app, chat and stream services, so a deploy restarts one copy at a time; staging runs one copy of each. GitHub builds each release and sends it to the server; staging deploys when `staging` is pushed, production only when started by hand.
 
-- **Web app** - Vercel. `bun run build` runs `scripts/migrate-deploy.mjs` (Prisma `migrate deploy`) and then `next build`. Migrations apply automatically on Vercel production builds; staging migrates only when `MIGRATE_ON_DEPLOY=true` is set, and `MIGRATE_ON_DEPLOY=false` turns it off anywhere. If `DATABASE_URL` is a transaction-mode pooler, set `MIGRATE_DATABASE_URL` to a direct connection.
-- **Realtime mini-services** - a VPS. `.github/workflows/deploy-prod.yml` and `deploy-staging.yml` run `bun run build:services`, push the binaries to `/opt/calor/prod` or `/opt/calor/staging`, and restart them with PM2 (`ecosystem.config.js`) behind Caddy (`Caddyfile.prod`).
+The timed jobs (`/api/cron/*`) run from the server's crontab, listed in `deploy/calor-jobs.cron`.
 
-  | PM2 app | Port |
-  |---------|------|
-  | `prod-support-chat-1` / `prod-support-chat-2` | 3031 / 3033 |
-  | `prod-live-stream-1` / `prod-live-stream-2` | 3032 / 3034 |
-  | `staging-support-chat` | 3041 |
-  | `staging-live-stream` | 3042 |
-
-- **Cron jobs** - the VPS crontab, installed once by `scripts/setup-crontab.sh`. It calls the `/api/cron/*` routes with `POST` and `Authorization: Bearer $CRON_SECRET` (`APP_URL` and `CRON_SECRET` come from `/opt/calor/.env`).
+Everything about deploying, rolling back, backups and the cron jobs is in [deploy/README.md](./deploy/README.md).
 
 ---
 

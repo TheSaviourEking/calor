@@ -104,7 +104,7 @@ describe('CookieConsent waits for the age answer', () => {
   it('does not appear without an answer, even after 2 s', () => {
     render(<CookieConsent />)
     act(() => vi.advanceTimersByTime(2000))
-    expect(screen.queryByText('Essential Only')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'OK' })).toBeNull()
   })
 
   it('appears 1 s after the answer arrives', () => {
@@ -112,16 +112,16 @@ describe('CookieConsent waits for the age answer', () => {
     act(() => vi.advanceTimersByTime(2000))
     answerYes()
     act(() => vi.advanceTimersByTime(999))
-    expect(screen.queryByText('Essential Only')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'OK' })).toBeNull()
     act(() => vi.advanceTimersByTime(1))
-    expect(screen.getByText('Essential Only')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'OK' })).toBeInTheDocument()
   })
 
   it('appears after its 1 s delay for someone who already answered', () => {
     document.documentElement.setAttribute('data-adult', '')
     render(<CookieConsent />)
     act(() => vi.advanceTimersByTime(1000))
-    expect(screen.getByText('Essential Only')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'OK' })).toBeInTheDocument()
   })
 
   it('stays hidden once cookie consent was given', () => {
@@ -129,7 +129,7 @@ describe('CookieConsent waits for the age answer', () => {
     document.cookie = 'calor_consent=x; path=/'
     render(<CookieConsent />)
     act(() => vi.advanceTimersByTime(2000))
-    expect(screen.queryByText('Essential Only')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'OK' })).toBeNull()
   })
 })
 
@@ -262,4 +262,47 @@ describe('StreamViewerClient joins nothing before an answer', () => {
     await waitFor(() => expect(io).toHaveBeenCalledTimes(1))
     expect(await screen.findByTestId('livekit-room')).toBeInTheDocument()
   })
+
+  it('stores no guest id before an answer', async () => {
+    render(<StreamViewerClient />)
+    await screen.findByText(STREAM_CONFIRM)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(localStorage.getItem('stream_guest_id')).toBeNull()
+  })
+
+  it('stores the guest id once answered and joins with that same id', async () => {
+    render(<StreamViewerClient />)
+    await screen.findByText(STREAM_CONFIRM)
+    answerYes()
+    await waitFor(() => expect(localStorage.getItem('stream_guest_id')).toMatch(/^guest_/))
+    await waitFor(() => expect(io).toHaveBeenCalled())
+    act(() => sockets[sockets.length - 1].handlers.connect())
+    expect(sockets[sockets.length - 1].emit).toHaveBeenCalledWith(
+      'join_stream',
+      expect.objectContaining({ guestId: localStorage.getItem('stream_guest_id') }),
+    )
+  })
+
+  it('keeps a guest id stored by an earlier visit', async () => {
+    document.documentElement.setAttribute('data-adult', '')
+    localStorage.setItem('stream_guest_id', 'guest_earlier')
+    render(<StreamViewerClient />)
+    await waitFor(() => expect(io).toHaveBeenCalledTimes(1))
+    act(() => sockets[0].handlers.connect())
+    expect(sockets[0].emit).toHaveBeenCalledWith('join_stream', expect.objectContaining({ guestId: 'guest_earlier' }))
+    expect(localStorage.getItem('stream_guest_id')).toBe('guest_earlier')
+  })
+
+  it('disables the chat box with a hint until answered', async () => {
+    render(<StreamViewerClient />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Join' }))
+    const box = screen.getByPlaceholderText('Say something...')
+    expect(box).toBeDisabled()
+    expect(box).toHaveAccessibleDescription(CHAT_HINT)
+    answerYes()
+    await waitFor(() => expect(screen.getByPlaceholderText('Say something...')).toBeEnabled())
+    expect(screen.queryByText(CHAT_HINT)).toBeNull()
+  })
 })
+
+const CHAT_HINT = 'Answer the age question in the player to chat.'

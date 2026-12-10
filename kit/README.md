@@ -352,8 +352,12 @@ does not decrypt, a missing pair or a failed restore, a key file on a disk), 2 u
 On the Mac, once:
 
 ```sh
-age-keygen -o ~/calor-backup-age-key.txt   # prints "Public key: age1..."
+age-keygen -pq=false -o ~/calor-backup-age-key.txt   # prints "Public key: age1..."
 ```
+
+`-pq=false` asks for a classic key: newer age makes a post-quantum key unless told otherwise, and
+`backup.sh` accepts only a classic `age1...` key as `AGE_RECIPIENT`. (An age too old to know
+`-pq=false` says so and stops; it makes classic keys anyway, so run the line without it.)
 
 Keep that file off the server (password manager plus an offline copy: without it no backup can
 ever be read). Only the `age1...` public key is stored on the server, as `AGE_RECIPIENT`; the
