@@ -41,16 +41,33 @@ interface CreatedOrder {
   status: string;
 }
 
-/** Release an unpaid order. A failure is fine: it may already be paid or cancelled. */
-function releaseOrder(id: string, guestEmail: string | null): Promise<void> {
-  return fetch(`/api/orders/${id}/cancel`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ guestEmail }),
-  }).then(
-    () => {},
-    () => {},
-  );
+/**
+ * What happened to the unpaid order a previous visit left behind:
+ * - released: it is cancelled (or gone), so whatever it held is free again
+ * - paid: it was paid after all, so the buyer belongs on its confirmation page
+ * - pending: a bank transfer, crypto or card payment may be under way, so it keeps
+ *   its points, gift card money and promo use
+ * - unknown: no clear answer (offline, server error); try again rather than guess
+ */
+type ReleaseOutcome = "released" | "paid" | "pending" | "unknown";
+
+async function releaseOrder(id: string, guestEmail: string | null): Promise<ReleaseOutcome> {
+  try {
+    const res = await fetch(`/api/orders/${id}/cancel`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ guestEmail }),
+    });
+    // 404: the order is not this buyer's to release; the server refuses a new order
+    // rather than quietly pricing it higher, so going on is safe
+    if (res.ok || res.status === 404) return "released";
+    const data = await res.json().catch(() => null);
+    if (res.status === 409 && data?.code === "ORDER_PAID") return "paid";
+    if (res.status === 409 && data?.code === "PAYMENT_PENDING") return "pending";
+    return "unknown";
+  } catch {
+    return "unknown";
+  }
 }
 
 function readPendingOrder(): string | null {
@@ -205,6 +222,8 @@ export default function PaymentPage() {
   const [cryptoUrl, setCryptoUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ageRequired, setAgeRequired] = useState(false);
+  // The previous unpaid order could not be released because its payment may be under way
+  const [previousOrderPending, setPreviousOrderPending] = useState(false);
   const [orderTotalCents, setOrderTotalCents] = useState<number | null>(null);
   const [availableMethods, setAvailableMethods] =
     useState<MethodAvailability | null>(null);
@@ -385,6 +404,7 @@ export default function PaymentPage() {
 
       setIsProcessing(true);
       setError(null);
+      setPreviousOrderPending(false);
 
       // Create the order once; switching payment method reuses it
       let currentOrderId = orderId;
@@ -399,12 +419,28 @@ export default function PaymentPage() {
 
         // A reload or a trip back to shipping loses the order id: release the previous unpaid
         // order FIRST. It still holds the buyer's loyalty points, gift card balance, promo use
-        // and stock, and pricing quietly gives the new order only what is left (a higher total).
+        // and stock. A new order is only created once the old one is known to be released.
         // If the server still asks the age question (the answer expired since the check above),
         // the previous order is already released; the buyer answers and a new one is created.
         const previousId = readPendingOrder();
         if (previousId) {
-          await releaseOrder(previousId, checkoutData.email || null);
+          const outcome = await releaseOrder(previousId, checkoutData.email || null);
+          if (outcome === "paid") {
+            finishCheckout(previousId);
+            return;
+          }
+          if (outcome === "pending") {
+            setPreviousOrderPending(true);
+            setIsProcessing(false);
+            return;
+          }
+          if (outcome === "unknown") {
+            setError(
+              "We couldn't check on your earlier unpaid order, so no new order was placed. Please try again in a moment.",
+            );
+            setIsProcessing(false);
+            return;
+          }
           writePendingOrder(null);
         }
 
@@ -574,6 +610,37 @@ export default function PaymentPage() {
             {error && (
               <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 text-sm">
                 {error}
+              </div>
+            )}
+            {previousOrderPending && (
+              <div
+                role="status"
+                data-testid="previous-order-pending"
+                className="mb-6 p-4 bg-warm-white border border-sand text-charcoal text-sm space-y-3"
+              >
+                <p>
+                  Your earlier order is still waiting for payment. If you&apos;ve
+                  already paid, you&apos;re all set: the confirmation comes by email.
+                </p>
+                <p>
+                  Not paid? You can place a new order instead. Points, gift card
+                  money or a promo code held by the earlier order come back once
+                  it&apos;s cancelled.{" "}
+                  <Link href="/support" className="underline">
+                    Contact support
+                  </Link>{" "}
+                  to cancel it sooner.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    writePendingOrder(null);
+                    initializePayment(selectedMethod);
+                  }}
+                  className="underline text-terracotta"
+                >
+                  Place a new order instead
+                </button>
               </div>
             )}
 

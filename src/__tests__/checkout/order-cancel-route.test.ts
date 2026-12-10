@@ -77,11 +77,20 @@ describe('POST /api/orders/[id]/cancel', () => {
     expect(cancelOrderAndRelease).not.toHaveBeenCalled()
   })
 
-  it('returns 409 and releases nothing for an order that is no longer PENDING', async () => {
-    db.order.findUnique.mockResolvedValue({ ...stripeOrder, status: 'PAYMENT_RECEIVED' })
+  it('answers success without releasing again for an order that is already cancelled', async () => {
+    db.order.findUnique.mockResolvedValue({ ...stripeOrder, status: 'CANCELLED' })
+    const res = await post('ord_1', { guestEmail: 'guest@example.com' })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ success: true, cancelled: false })
+    expect(retrieve).not.toHaveBeenCalled()
+    expect(cancelOrderAndRelease).not.toHaveBeenCalled()
+  })
+
+  it.each(['PAYMENT_RECEIVED', 'PROCESSING', 'SHIPPED', 'REFUNDED'])('returns 409 ORDER_PAID and releases nothing for a %s order', async (status) => {
+    db.order.findUnique.mockResolvedValue({ ...stripeOrder, status })
     const res = await post('ord_1', { guestEmail: 'guest@example.com' })
     expect(res.status).toBe(409)
-    expect(await res.json()).toEqual({ error: 'This order can no longer be cancelled' })
+    expect(await res.json()).toEqual({ error: 'This order can no longer be cancelled', code: 'ORDER_PAID' })
     expect(retrieve).not.toHaveBeenCalled()
     expect(cancel).not.toHaveBeenCalled()
     expect(cancelOrderAndRelease).not.toHaveBeenCalled()
@@ -133,7 +142,7 @@ describe('POST /api/orders/[id]/cancel', () => {
 
     const res = await post('ord_1', { guestEmail: 'guest@example.com' })
     expect(res.status).toBe(409)
-    expect(await res.json()).toEqual({ error: 'Payment is already in progress for this order' })
+    expect(await res.json()).toEqual({ error: 'Payment is already in progress for this order', code: 'PAYMENT_PENDING' })
     expect(cancel).not.toHaveBeenCalled()
     expect(cancelOrderAndRelease).not.toHaveBeenCalled()
   })
@@ -143,7 +152,7 @@ describe('POST /api/orders/[id]/cancel', () => {
 
     const res = await post('ord_1', { guestEmail: 'guest@example.com' })
     expect(res.status).toBe(409)
-    expect(await res.json()).toEqual({ error: 'This order may already be paid and cannot be cancelled here' })
+    expect(await res.json()).toEqual({ error: 'This order may already be paid and cannot be cancelled here', code: 'PAYMENT_PENDING' })
     expect(cancelOrderAndRelease).not.toHaveBeenCalled()
   })
 

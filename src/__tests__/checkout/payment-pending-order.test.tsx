@@ -3,8 +3,8 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 
 // The payment page releases the unpaid order a previous visit left behind BEFORE creating the
 // new one: the old order still holds the buyer's loyalty points, gift card money, promo use and
-// stock, and pricing would silently give the new order less of them (a higher total). An
-// unanswered age question must not cost the buyer the old order, so it is asked first.
+// stock. A new order is only created once the old one is known to be released. An unanswered
+// age question must not cost the buyer the old order, so it is asked first.
 
 const push = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
@@ -64,6 +64,8 @@ let checkoutData: Record<string, unknown> = baseCheckoutData
 
 type OrderReply = { status: number; body: unknown }
 let orderReplies: OrderReply[] = []
+// How the cancel route answers; 'network' makes the request itself fail
+let cancelReply: OrderReply | 'network' = { status: 200, body: { success: true, cancelled: true } }
 const fetchMock = vi.fn()
 
 function calls(match: (url: string, init?: RequestInit) => boolean) {
@@ -80,6 +82,7 @@ beforeEach(() => {
   document.documentElement.setAttribute('data-adult', '')
   checkoutData = baseCheckoutData
   orderReplies = []
+  cancelReply = { status: 200, body: { success: true, cancelled: true } }
   fetchMock.mockReset()
   fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
     if (url.startsWith('/api/payment/methods')) {
@@ -90,7 +93,10 @@ beforeEach(() => {
       const reply = orderReplies.shift() ?? { status: 500, body: { error: 'no reply set' } }
       return Response.json(reply.body, { status: reply.status })
     }
-    if (url.endsWith('/cancel')) return Response.json({ ok: true })
+    if (url.endsWith('/cancel')) {
+      if (cancelReply === 'network') throw new TypeError('Failed to fetch')
+      return Response.json(cancelReply.body, { status: cancelReply.status })
+    }
     if (url === '/api/payment/create-intent') return Response.json({ clientSecret: 'cs_1' })
     return Response.json({})
   })
@@ -175,6 +181,60 @@ describe('payment page: the previous unpaid order', () => {
     expect(await screen.findByText('Thing just sold out')).toBeInTheDocument()
     expect(orderPosts()).toHaveLength(1)
     expect(cancelCalls()).toHaveLength(1)
+  })
+
+  it('was paid after all: the buyer goes to its confirmation and no new order is created', async () => {
+    sessionStorage.setItem(PENDING_ORDER_KEY, 'old-order')
+    cancelReply = { status: 409, body: { code: 'ORDER_PAID', error: 'This order can no longer be cancelled' } }
+    orderReplies = [{ status: 201, body: newOrder }]
+    await placeOrder()
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout/confirmation?order_id=old-order'))
+    expect(orderPosts()).toHaveLength(0)
+  })
+
+  it('may be paying: no new order is created, the buyer is told, and the order is kept', async () => {
+    sessionStorage.setItem(PENDING_ORDER_KEY, 'old-order')
+    cancelReply = { status: 409, body: { code: 'PAYMENT_PENDING', error: 'This order may already be paid' } }
+    orderReplies = [{ status: 201, body: newOrder }]
+    await placeOrder()
+    expect(await screen.findByTestId('previous-order-pending')).toHaveTextContent(/still waiting for payment/)
+    expect(orderPosts()).toHaveLength(0)
+    expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('old-order')
+  })
+
+  it('may be paying: the buyer can choose to place a new order instead', async () => {
+    sessionStorage.setItem(PENDING_ORDER_KEY, 'old-order')
+    cancelReply = { status: 409, body: { code: 'PAYMENT_PENDING', error: 'This order may already be paid' } }
+    orderReplies = [{ status: 201, body: newOrder }]
+    await placeOrder()
+    fireEvent.click(await screen.findByRole('button', { name: 'Place a new order instead' }))
+    await waitFor(() => expect(orderPosts()).toHaveLength(1))
+    expect(cancelCalls()).toHaveLength(1)
+    await waitFor(() => expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('new-order'))
+    expect(screen.queryByTestId('previous-order-pending')).toBeNull()
+  })
+
+  it.each([
+    ['a server error', { status: 500, body: { error: 'Failed to cancel order' } }],
+    ['an unconfirmed payment state', { status: 503, body: { error: 'Could not confirm the payment state' } }],
+    ['a network failure', 'network' as const],
+  ])('could not be checked (%s): no new order is created and the buyer can try again', async (_label, reply) => {
+    sessionStorage.setItem(PENDING_ORDER_KEY, 'old-order')
+    cancelReply = reply
+    orderReplies = [{ status: 201, body: newOrder }]
+    await placeOrder()
+    expect(await screen.findByText(/couldn't check on your earlier unpaid order/)).toBeInTheDocument()
+    expect(orderPosts()).toHaveLength(0)
+    expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('old-order')
+  })
+
+  it('is not found: the new order is created (the server refuses one it would price higher)', async () => {
+    sessionStorage.setItem(PENDING_ORDER_KEY, 'old-order')
+    cancelReply = { status: 404, body: { error: 'Order not found' } }
+    orderReplies = [{ status: 201, body: newOrder }]
+    await placeOrder()
+    await waitFor(() => expect(orderPosts()).toHaveLength(1))
+    await waitFor(() => expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('new-order'))
   })
 
   it('without a previous order, nothing is released', async () => {
