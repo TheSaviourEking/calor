@@ -1,4 +1,5 @@
 import { Globe } from 'lucide-react'
+import { shippingCountryNames } from '@/lib/shipping/countries'
 
 const shopLinks = [
   { label: 'Intimacy & Toys', href: '/shop/intimacy-toys' },
@@ -39,11 +40,11 @@ export default function Footer() {
             <p className="font-body text-warm-gray text-sm leading-relaxed mb-6">
               An elevated destination for intimacy, wellness, and pleasure. Curated with care. Delivered discreetly.
             </p>
-            {/* Country Selector */}
-            <button className="flex items-center gap-2 font-body text-warm-gray text-sm hover:text-terracotta transition-colors mb-4">
-              <Globe className="w-4 h-4" />
-              <span>United States (USD)</span>
-            </button>
+            {/* Where we ship: from the one list in src/lib/shipping/countries.ts */}
+            <p className="flex items-center gap-2 font-body text-warm-gray text-sm mb-4">
+              <Globe className="w-4 h-4" aria-hidden="true" />
+              <span>Shipping to {shippingCountryNames()}</span>
+            </p>
           </div>
 
           {/* Column 2: Shop */}

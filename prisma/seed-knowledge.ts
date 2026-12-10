@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client'
 import { STATEMENT_DESCRIPTOR, shipFromName } from '../src/lib/discretion'
+import { shippingCountryNames } from '../src/lib/shipping/countries'
 
 const prisma = new PrismaClient()
 
@@ -20,9 +21,9 @@ const knowledgeEntries = [
     },
     {
         question: 'Do you ship internationally?',
-        answer: 'We ship to the **United States, Canada, the United Kingdom and Australia**. The rate is the same everywhere: $12, free on orders of $75 or more.\n\nOrders crossing a border can be held up by customs, which we can\'t control. We don\'t ship to other countries yet.',
+        answer: `For now we ship within **${shippingCountryNames()}** only. More countries are coming.`,
         category: 'shipping',
-        keywords: 'international,worldwide,global,overseas,outside US,canada,uk,australia,europe,countries',
+        keywords: 'international,worldwide,global,overseas,abroad,countries,nigeria,ghana,south africa,uk,us,canada',
         intent: 'shipping_info',
     },
     {

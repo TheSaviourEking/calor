@@ -30,7 +30,7 @@ import { POST as subsPost } from '@/app/api/subscriptions/route'
 
 const orderBody = {
   items: [{ productId: 'p1', variantId: 'v1', quantity: 1 }],
-  shippingAddress: { line1: '1 Main St', city: 'London', postcode: 'SW1A 1AA', country: 'GB' },
+  shippingAddress: { line1: '12 Admiralty Way', city: 'Lekki', state: 'Lagos', country: 'NG' },
   paymentMethod: 'card',
 }
 

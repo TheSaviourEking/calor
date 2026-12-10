@@ -60,11 +60,9 @@ describe('chatbot standard answers', () => {
     expect(answerFor('I forgot my password')).toContain('**1 hour**')
   })
 
-  it('names every country checkout offers', () => {
-    const checkout = fs.readFileSync(path.join(ROOT, 'src/app/checkout/CheckoutClient.tsx'), 'utf8')
-    const offered = [...checkout.matchAll(/<option value="[A-Z]{2}">([^<]+)<\/option>/g)].map((m) => m[1])
-    expect(offered.length).toBeGreaterThan(0)
+  it('the shipping answer takes its countries from the shipping list', () => {
     const answer = answerFor('Do you ship internationally?')
-    for (const country of offered) expect(answer).toContain(country)
+    expect(answer).toContain('${shippingCountryNames()}')
+    expect(src).toContain("from '../src/lib/shipping/countries'")
   })
 })

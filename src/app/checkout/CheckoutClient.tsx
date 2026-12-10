@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import AddressAutocomplete from "@/components/checkout/AddressAutocomplete";
 import Link from "next/link";
 import { STATEMENT_DESCRIPTOR } from '@/lib/discretion'
+import { SHIPPING_COUNTRIES, shippingCountry } from '@/lib/shipping/countries'
 import AdultConfirmInline from '@/components/age/AdultConfirmInline'
 import { useAdultConfirmed } from '@/lib/age/client'
 
@@ -71,9 +72,10 @@ export default function CheckoutClient({
     city: "",
     state: "",
     postcode: "",
-    country: "US",
+    country: SHIPPING_COUNTRIES[0].code,
     phone: "",
   });
+  const destination = shippingCountry(formData.country) ?? SHIPPING_COUNTRIES[0];
 
   // Gift options
   const [isGift, setIsGift] = useState(false);
@@ -347,16 +349,18 @@ export default function CheckoutClient({
                   onChange={(value) =>
                     setFormData({ ...formData, line1: value })
                   }
-                  onSelect={(address) =>
+                  onSelect={(address) => {
+                    // Only a country we ship to, and a state its list knows, are taken over
+                    const country = shippingCountry(address.country) ?? destination;
                     setFormData({
                       ...formData,
                       line1: address.line1,
                       city: address.city,
-                      state: address.state,
+                      state: country.states && !country.states.includes(address.state) ? "" : address.state,
                       postcode: address.postcode,
-                      country: address.country,
-                    })
-                  }
+                      country: country.code,
+                    });
+                  }}
                   placeholder="Start typing your address..."
                   className="mt-4"
                 />
@@ -380,21 +384,38 @@ export default function CheckoutClient({
                     }
                     className="px-4 py-3 border border-sand bg-warm-white font-body text-sm focus:outline-none focus:border-terracotta"
                   />
-                  <input
-                    type="text"
-                    placeholder="State"
-                    value={formData.state}
-                    onChange={(e) =>
-                      setFormData({ ...formData, state: e.target.value })
-                    }
-                    className="px-4 py-3 border border-sand bg-warm-white font-body text-sm focus:outline-none focus:border-terracotta"
-                  />
+                  {destination.states ? (
+                    <select
+                      aria-label="State"
+                      required
+                      value={formData.state}
+                      onChange={(e) =>
+                        setFormData({ ...formData, state: e.target.value })
+                      }
+                      className="px-4 py-3 border border-sand bg-warm-white font-body text-sm focus:outline-none focus:border-terracotta"
+                    >
+                      <option value="">State</option>
+                      {destination.states.map((state) => (
+                        <option key={state} value={state}>{state}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      placeholder="State"
+                      value={formData.state}
+                      onChange={(e) =>
+                        setFormData({ ...formData, state: e.target.value })
+                      }
+                      className="px-4 py-3 border border-sand bg-warm-white font-body text-sm focus:outline-none focus:border-terracotta"
+                    />
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-4 mt-4">
                   <input
                     type="text"
-                    placeholder="ZIP / Postal code"
-                    required
+                    placeholder={destination.postcodeRequired ? "Postcode" : "Postcode (optional)"}
+                    required={destination.postcodeRequired}
                     value={formData.postcode}
                     onChange={(e) =>
                       setFormData({ ...formData, postcode: e.target.value })
@@ -402,16 +423,16 @@ export default function CheckoutClient({
                     className="px-4 py-3 border border-sand bg-warm-white font-body text-sm focus:outline-none focus:border-terracotta"
                   />
                   <select
+                    aria-label="Country"
                     value={formData.country}
                     onChange={(e) =>
-                      setFormData({ ...formData, country: e.target.value })
+                      setFormData({ ...formData, country: e.target.value, state: "" })
                     }
                     className="px-4 py-3 border border-sand bg-warm-white font-body text-sm focus:outline-none focus:border-terracotta"
                   >
-                    <option value="US">United States</option>
-                    <option value="UK">United Kingdom</option>
-                    <option value="CA">Canada</option>
-                    <option value="AU">Australia</option>
+                    {SHIPPING_COUNTRIES.map((c) => (
+                      <option key={c.code} value={c.code}>{c.name}</option>
+                    ))}
                   </select>
                 </div>
                 <input

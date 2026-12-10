@@ -46,9 +46,10 @@ export async function GET(request: NextRequest) {
       ].filter(Boolean).join(' '),
       line2: '',
       city: getComponent('locality') || getComponent('postal_town') || getComponent('sublocality'),
-      state: getComponentShort('administrative_area_level_1'),
+      // Full state name ("Lagos"), as the checkout's state list spells it
+      state: getComponent('administrative_area_level_1').replace(/ State$/, ''),
       postcode: getComponent('postal_code'),
-      country: getComponentShort('country') || 'US',
+      country: getComponentShort('country'),
     }
 
     return NextResponse.json({ address })

@@ -47,7 +47,7 @@ const product = {
 
 const body = {
   items: [{ productId: 'p1', variantId: 'v1', quantity: 1 }],
-  shippingAddress: { line1: '1 Main St', city: 'London', postcode: 'SW1A 1AA', country: 'GB' },
+  shippingAddress: { line1: '12 Admiralty Way', city: 'Lekki', state: 'Lagos', country: 'NG' },
   paymentMethod: 'card',
 }
 
@@ -159,6 +159,26 @@ describe('POST /api/orders', () => {
     expect(order.guestEmail).toBeNull()
     expect(tx.address.create.mock.calls[0][0].data.customerId).toBe('cust_1')
     expect(order.loyaltyPointsEarned).toBe(62)
+  })
+
+  it('refuses a saved address in a country we no longer ship to', async () => {
+    getSession.mockResolvedValue({ customerId: 'cust_1', email: 'me@example.com' })
+    db.customer.findUnique.mockResolvedValue({ id: 'cust_1', email: 'me@example.com', firstName: 'Ada', lastName: 'L' })
+    db.address.findFirst.mockResolvedValue({ id: 'addr_us', customerId: 'cust_1', line1: '1 Main St', city: 'Austin', postcode: '73301', country: 'US' })
+
+    const res = await post({ ...body, shippingAddress: { ...body.shippingAddress, id: 'addr_us' } })
+    expect(res.status).toBe(400)
+    expect((await res.json()).code).toBe('SHIPPING_COUNTRY')
+    expect(tx.order.create).not.toHaveBeenCalled()
+  })
+
+  it('stores an empty postcode when a Nigerian address has none', async () => {
+    getSession.mockResolvedValue({ customerId: 'cust_1', email: 'me@example.com' })
+    db.customer.findUnique.mockResolvedValue({ id: 'cust_1', email: 'me@example.com', firstName: 'Ada', lastName: 'L' })
+
+    const res = await post(body)
+    expect(res.status).toBe(200)
+    expect(tx.address.create.mock.calls[0][0].data).toMatchObject({ country: 'NG', state: 'Lagos', postcode: '' })
   })
 
   it('returns 400 and creates no order when the last unit was sold during checkout', async () => {

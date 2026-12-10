@@ -3,6 +3,7 @@ import { randomBytes } from 'crypto'
 import { db } from '@/lib/db'
 import { getSession } from '@/lib/auth'
 import { orderCreateSchema } from '@/lib/validations/orders'
+import { shippingCountry } from '@/lib/shipping/countries'
 import { priceOrder, OrderPricingError } from '@/lib/orders/pricing'
 import { sendOrderConfirmationFor } from '@/lib/orders/lifecycle'
 import { rateLimitByIp } from '@/lib/rate-limit'
@@ -76,6 +77,14 @@ export async function POST(request: NextRequest) {
         : null,
     ])
 
+    // A saved address from before a country was closed is refused like a typed one
+    if (savedAddress && !shippingCountry(savedAddress.country)) {
+      return NextResponse.json(
+        { error: "We don't ship to this country yet", code: 'SHIPPING_COUNTRY' },
+        { status: 400 }
+      )
+    }
+
     if (data.promoCodeId && !promotion) {
       return NextResponse.json({ error: 'Invalid promo code', code: 'PROMO_INVALID' }, { status: 400 })
     }
@@ -116,7 +125,8 @@ export async function POST(request: NextRequest) {
               line2: data.shippingAddress.line2 || null,
               city: data.shippingAddress.city,
               state: data.shippingAddress.state || null,
-              postcode: data.shippingAddress.postcode,
+              // Optional where postcodes are not in use (Nigeria); the column is not nullable
+              postcode: data.shippingAddress.postcode?.trim() ?? '',
               country: data.shippingAddress.country,
               isDefault: false,
             },
