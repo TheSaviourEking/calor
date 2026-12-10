@@ -10,13 +10,11 @@ import {
   Bell,
   Shield,
   MonitorSmartphone,
-  Users,
-  Calendar,
   RefreshCw,
   Settings,
   MessageSquare,
   Sparkles,
-  LogOut
+  LogOut,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useAuthStore } from '@/stores/auth'
@@ -27,9 +25,6 @@ const accountLinks = [
   { label: 'Wishlist', href: '/account/wishlist', icon: Heart },
   { label: 'Rewards Store', href: '/account/rewards', icon: Sparkles },
   { label: 'Loyalty Points', href: '/account/loyalty', icon: Star },
-  { label: 'Referrals', href: '/account/referrals', icon: Users },
-  { label: 'Subscriptions', href: '/subscriptions', icon: Calendar },
-  { label: 'Consultations', href: '/consultations', icon: Calendar },
   { label: 'Returns', href: '/returns', icon: RefreshCw },
   { label: 'Support', href: '/account/support', icon: MessageSquare },
   { label: 'Packaging', href: '/account/packaging', icon: Settings },

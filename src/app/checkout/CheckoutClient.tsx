@@ -804,7 +804,7 @@ export default function CheckoutClient({
                 <div className="flex items-center gap-2">
                   <Lock className="w-4 h-4 text-terracotta" />
                   <span className="font-body text-warm-gray text-xs">
-                    256-bit encrypted
+                    Encrypted connection
                   </span>
                 </div>
                 <div className="flex items-center gap-2">

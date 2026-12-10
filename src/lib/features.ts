@@ -41,10 +41,10 @@ export const features = {
   smartToys: flag('NEXT_PUBLIC_FEATURE_TOYS', false),
 
   /**
-   * Virtual Consultations — full booking flow is complete
-   * Enable after consultants are onboarded in DB
+   * Virtual Consultations — switched off in code: see src/lib/switched-off.ts.
+   * Bookings took no payment and no consultants exist.
    */
-  consultations: flag('NEXT_PUBLIC_FEATURE_CONSULTATIONS', true),
+  consultations: flag('NEXT_PUBLIC_FEATURE_CONSULTATIONS', false),
 
   /**
    * Wellness Platform — switched off in code: see src/lib/switched-off.ts.

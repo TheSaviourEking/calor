@@ -73,7 +73,7 @@ export default function PaymentTrust() {
         <div className="text-center">
           <div className="inline-flex items-center gap-2 text-warm-gray mb-4">
             <Lock className="w-4 h-4" />
-            <span className="font-body text-sm">256-bit SSL encrypted</span>
+            <span className="font-body text-sm">Encrypted connection</span>
           </div>
           <p className="font-body text-warm-gray text-sm max-w-lg mx-auto">
             We never store your card details. Payment is processed by Stripe and held by them, not us. Your privacy is protected at every step.

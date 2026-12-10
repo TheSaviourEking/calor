@@ -21,7 +21,7 @@ export default function PrivacyPage() {
             Privacy Policy
           </h1>
           <p className="font-body text-warm-gray text-sm mb-8">
-            Last updated: January 2025
+            Last updated: 10 December 2026
           </p>
 
           <div className="space-y-8">
@@ -57,7 +57,7 @@ export default function PrivacyPage() {
                 4. Data Security
               </h2>
               <p className="font-body text-warm-gray text-base leading-relaxed">
-                We use 256-bit SSL encryption for all data transmission. Payment processing is handled by Stripe, which is PCI DSS compliant. Your data is stored on secure, encrypted servers.
+                Every connection to calo. is encrypted (HTTPS), from your browser all the way to our server. Card payments are handled by Stripe, which is PCI DSS compliant: your card details never reach our servers. Passwords are stored only as one-way hashes, so nobody, including us, can read them. Our backups are encrypted with 256-bit keys before they leave the server.
               </p>
             </section>
 

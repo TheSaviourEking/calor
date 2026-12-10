@@ -3,10 +3,16 @@
 import Link from 'next/link'
 import ClientWrapper from '@/components/layout/ClientWrapper'
 import {
-  Sparkles, Gift, Heart, Shield,
-  Package, Users, Focus,
+  Sparkles,
+  Gift,
+  Heart,
+  Shield,
+  Package,
+  Focus,
   Star,
-  ChevronRight, Zap, Link2
+  ChevronRight,
+  Zap,
+  Link2,
 } from 'lucide-react'
 
 const featureCategories = [
@@ -68,13 +74,6 @@ const featureCategories = [
         description: 'A collection of rare items and rewards available only with points.',
         link: '/account/rewards',
         badge: 'Exclusive'
-      },
-      {
-        icon: Users,
-        title: 'The Table',
-        description: 'Refer those you care about and share the calo. experience with mutual benefits.',
-        link: '/account/referrals',
-        badge: 'Referrals'
       }
     ]
   },
