@@ -59,7 +59,6 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   cookieJar.value = undefined
   getSession.mockResolvedValue(null)
-  delete process.env.GUEST_CHECKOUT_ENABLED
 })
 
 describe('age confirmation at the payment APIs', () => {
@@ -85,8 +84,9 @@ describe('age confirmation at the payment APIs', () => {
 
   it.each(['1', 'true'])('cookie value %s passes the age check on both routes', async (value) => {
     cookieJar.value = value
-    // Signed out and guest checkout off: the next check answers 401, so the age check passed
-    expect((await ordersPost(orderReq())).status).toBe(401)
+    // Signed out with no email: the next check (an email is needed to order) answers 400,
+    // and subscriptions need sign-in (401), so the age check passed on both
+    expect((await ordersPost(orderReq())).status).toBe(400)
     expect((await subsPost(subReq())).status).toBe(401)
   })
 })

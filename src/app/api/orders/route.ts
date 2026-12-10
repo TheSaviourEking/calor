@@ -47,12 +47,8 @@ export async function POST(request: NextRequest) {
       : null
     const customerId = customer?.id ?? null
 
-    // Every order reserves stock, so the API is only open to guests when the
-    // storefront actually offers guest checkout
-    if (!customerId && process.env.GUEST_CHECKOUT_ENABLED !== 'true') {
-      return NextResponse.json({ error: 'Please sign in to place an order' }, { status: 401 })
-    }
-
+    // Guests can order (founder, 2026-12-10). An order reserves stock, so this route is
+    // rate limited, and unpaid orders are released by the unpaid-orders job.
     const guestEmail = customerId ? null : data.guestEmail ?? null
 
     if (!customerId && !guestEmail) {

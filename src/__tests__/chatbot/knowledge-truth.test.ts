@@ -28,7 +28,7 @@ describe('chatbot standard answers', () => {
 
   it.each([
     [/paypal/i, 'PayPal is not offered'],
-    [/guest checkout is available/i, 'checkout needs an account'],
+    [/you need an account to (place an order|buy)/i, 'guest checkout is open'],
     [/warranty/i, 'no warranty is offered beyond the returns policy'],
     [/15% off|30% off|up to \d+%/i, 'no such discount exists'],
     [/256-bit|encrypted at rest/i, 'not something the code can back'],
@@ -40,6 +40,13 @@ describe('chatbot standard answers', () => {
     [/body-safe|ethically sourced|medical-grade/i, 'product claims belong on product pages'],
   ])('never claims %s (%s)', (pattern) => {
     for (const answer of answers) expect(answer).not.toMatch(pattern)
+  })
+
+  it('says buying needs no account, as the proxy and the order API allow', () => {
+    const proxy = fs.readFileSync(path.join(ROOT, 'src/proxy.ts'), 'utf8')
+    const protectedRoutes = proxy.match(/const PROTECTED_ROUTES = \[([^\]]*)\]/)?.[1] ?? ''
+    expect(protectedRoutes).not.toContain('/checkout')
+    expect(answerFor('Can I browse and shop anonymously?')).toMatch(/buy without an account/)
   })
 
   it('shipping numbers match the pricing code', () => {

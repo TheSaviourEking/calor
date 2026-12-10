@@ -6,7 +6,8 @@ import { robotsHeaderFor } from "@/lib/seo/route-policy";
 import { safeInternalPath } from "@/lib/safe-redirect";
 
 // Only sub-pages like "/account/orders", "/account/settings" etc. are protected.
-const PROTECTED_ROUTES = ["/account/", "/admin", "/host", "/checkout"];
+// Checkout is open to guests (founder, 2026-12-10): an email is enough to buy.
+const PROTECTED_ROUTES = ["/account/", "/admin", "/host"];
 
 const AGE_GATE_PATH = "/age-gate";
 
