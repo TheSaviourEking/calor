@@ -109,16 +109,29 @@ describe('priceOrder', () => {
     }
   })
 
-  it('clamps loyalty points to the balance and to what is left to pay', () => {
-    expect(priceOrder({ ...base, loyaltyPointsRequested: 1000, loyaltyPointsAvailable: 300 }).pointsUsed).toBe(300)
+  it('trims loyalty points only to what is left to pay', () => {
+    expect(priceOrder({ ...base, loyaltyPointsRequested: 300, loyaltyPointsAvailable: 300 }).pointsUsed).toBe(300)
     expect(priceOrder({ ...base, loyaltyPointsRequested: 999999, loyaltyPointsAvailable: 999999 }).pointsUsed).toBe(6200)
-    expect(priceOrder({ ...base, loyaltyPointsRequested: 500 }).pointsUsed).toBe(0)
+    // Asking for more than is left to pay needs only what is left
+    expect(priceOrder({ ...base, loyaltyPointsRequested: 999999, loyaltyPointsAvailable: 6200 }).pointsUsed).toBe(6200)
     expect(priceOrder({ ...base, loyaltyPointsRequested: -50, loyaltyPointsAvailable: 300 }).pointsUsed).toBe(0)
   })
 
-  it('clamps a gift card to its balance and to what is left to pay', () => {
+  it('refuses, rather than quietly charging more, when the points balance is short', () => {
+    expect(codeOf(() => priceOrder({ ...base, loyaltyPointsRequested: 1000, loyaltyPointsAvailable: 300 }))).toBe('POINTS_UNAVAILABLE')
+    expect(codeOf(() => priceOrder({ ...base, loyaltyPointsRequested: 500 }))).toBe('POINTS_UNAVAILABLE')
+  })
+
+  it('refuses, rather than quietly charging more, when the gift card balance is short', () => {
     const card = { id: 'g1', balanceCents: 2000, expiresAt: null, isExpired: false }
-    expect(priceOrder({ ...base, giftCard: card, giftCardRequestedCents: 5000 }).giftCardDiscountCents).toBe(2000)
+    expect(codeOf(() => priceOrder({ ...base, giftCard: card, giftCardRequestedCents: 5000 }))).toBe('GIFT_CARD_INVALID')
+    // Only what is left to pay is needed: a card covering that is enough
+    expect(priceOrder({ ...base, giftCard: { ...card, balanceCents: 6200 }, giftCardRequestedCents: 9000 }).giftCardDiscountCents).toBe(6200)
+  })
+
+  it('applies a gift card up to what is left to pay', () => {
+    const card = { id: 'g1', balanceCents: 2000, expiresAt: null, isExpired: false }
+    expect(priceOrder({ ...base, giftCard: card, giftCardRequestedCents: 2000 }).giftCardDiscountCents).toBe(2000)
     const rich = { ...card, balanceCents: 100000 }
     const priced = priceOrder({ ...base, giftCard: rich, giftCardRequestedCents: 100000 })
     expect(priced.giftCardDiscountCents).toBe(6200)
@@ -170,8 +183,9 @@ describe('priceOrder', () => {
   })
 
   it('treats NaN or negative loyaltyPointsAvailable as 0', () => {
-    expect(priceOrder({ ...base, loyaltyPointsRequested: 100, loyaltyPointsAvailable: NaN }).pointsUsed).toBe(0)
-    expect(priceOrder({ ...base, loyaltyPointsRequested: 100, loyaltyPointsAvailable: -5 }).pointsUsed).toBe(0)
+    expect(codeOf(() => priceOrder({ ...base, loyaltyPointsRequested: 100, loyaltyPointsAvailable: NaN }))).toBe('POINTS_UNAVAILABLE')
+    expect(codeOf(() => priceOrder({ ...base, loyaltyPointsRequested: 100, loyaltyPointsAvailable: -5 }))).toBe('POINTS_UNAVAILABLE')
+    expect(priceOrder({ ...base, loyaltyPointsRequested: 0, loyaltyPointsAvailable: NaN }).pointsUsed).toBe(0)
   })
 
   it('treats NaN or negative giftCardRequestedCents as 0 and does not throw', () => {
