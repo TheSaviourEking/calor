@@ -6,8 +6,9 @@ founder. Every command here is real: copy it as it is, and change only the words
 
 Words used here:
 
-- **The server**: the one rented computer that runs Calor. `SERVER` below means its address
-  (an IP address like `203.0.113.10`; it is in your hosting account).
+- **The server**: the one rented computer that runs Calor. `SERVER` below means `calor-server`,
+  a short name your Mac knows once you add it (below). Its real address (an IP address like
+  `203.0.113.10`) is in your hosting account.
 - **Production**: the real shop at `calo.one`. **Staging**: a copy for trying things first, at
   `staging.calo.one`.
 - **A release**: one version of the shop, named by the first 12 letters and digits of its
@@ -15,6 +16,20 @@ Words used here:
 - **Rolling back**: putting the previous release back.
 - **Mac**: your own computer. Commands marked "on the Mac" run there. Commands that start with
   `ssh root@SERVER` run on the server from your Mac.
+
+**Once, on the Mac: teach it the server's name.** The server only lets in your own ssh key, and
+a plain `ssh` does not offer that key unless told to. Add these lines to `~/.ssh/config`
+(create the file if it does not exist), with the server's real address and your key's file:
+
+```
+Host calor-server
+    HostName 203.0.113.10
+    IdentityFile ~/.ssh/YOUR-KEY
+    IdentitiesOnly yes
+```
+
+After that, every `ssh root@SERVER ...` here is typed as `ssh root@calor-server ...`. Without it
+the server answers `Permission denied (publickey)`.
 
 Never paste a password, key or token into a chat. Where a secret is needed, this file shows how
 to type or paste it straight into a file on the server.
@@ -381,8 +396,8 @@ make a new check on healthchecks.io and replace it (section 8, step 3).
 ## 8. Your one-time setup
 
 Do these once, in this order. (The first-rollout session walks through them with you.) `SERVER`
-is the server's address. All `ssh root@SERVER` commands ask for nothing: your key is already on
-the server.
+is `calor-server`, the name set up at the top of this file. All `ssh root@SERVER` commands ask
+for nothing: your key is already on the server.
 
 **1. Backblaze B2: the bucket and its key.** In your Backblaze account:
 
