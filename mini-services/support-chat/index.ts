@@ -21,7 +21,7 @@ if (!REALTIME_TOKEN_SECRET) {
 }
 
 function parseAllowedOrigins(raw?: string): string[] {
-  if (!raw) return ['http://localhost:3000', 'https://calo.one', 'https://www.calo.one', 'https://staging.calo.one', 'https://calor-rose.vercel.app']
+  if (!raw) return ['http://localhost:3000', 'https://calo.one', 'https://www.calo.one', 'https://staging.calo.one']
   return raw
     .split(',')
     .map((s) => s.trim().replace(/\/+$/, ''))
