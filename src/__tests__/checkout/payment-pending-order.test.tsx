@@ -120,6 +120,19 @@ const newOrder = { order: { id: 'new-order', totalCents: 3200, status: 'PENDING'
 
 const callIndex = (call: unknown[]) => fetchMock.mock.calls.indexOf(call)
 
+// The page stores {id, guestEmail}; an earlier version stored the bare id (tests set that form)
+function storedId(): string | null {
+  const raw = sessionStorage.getItem(PENDING_ORDER_KEY)
+  if (!raw) return null
+  try {
+    return JSON.parse(raw).id
+  } catch {
+    return raw
+  }
+}
+
+const pendingReply = { status: 409, body: { code: 'PAYMENT_PENDING', error: 'May be paid', reference: 'CLOLD123' } }
+
 describe('payment page: the previous unpaid order', () => {
   it('is released before the new order is created, so its points and gift card money come back first', async () => {
     checkoutData = {
@@ -136,7 +149,7 @@ describe('payment page: the previous unpaid order', () => {
     expect(cancelCalls()).toHaveLength(1)
     expect(String(cancelCalls()[0][0])).toBe('/api/orders/old-order/cancel')
     expect(callIndex(cancelCalls()[0])).toBeLessThan(callIndex(orderPosts()[0]))
-    await waitFor(() => expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('new-order'))
+    await waitFor(() => expect(storedId()).toBe('new-order'))
   })
 
   it('is kept, and no order is created, while the age question is unanswered', async () => {
@@ -147,7 +160,7 @@ describe('payment page: the previous unpaid order', () => {
     expect(await screen.findByTestId('age-confirm')).toBeInTheDocument()
     expect(orderPosts()).toHaveLength(0)
     expect(cancelCalls()).toHaveLength(0)
-    expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('old-order')
+    expect(storedId()).toBe('old-order')
   })
 
   it('is released and then the new order created once the age question is answered', async () => {
@@ -159,7 +172,7 @@ describe('payment page: the previous unpaid order', () => {
     await waitFor(() => expect(orderPosts()).toHaveLength(1))
     expect(cancelCalls()).toHaveLength(1)
     expect(callIndex(cancelCalls()[0])).toBeLessThan(callIndex(orderPosts()[0]))
-    await waitFor(() => expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('new-order'))
+    await waitFor(() => expect(storedId()).toBe('new-order'))
     expect(screen.queryByTestId('age-confirm')).toBeNull()
   })
 
@@ -194,24 +207,74 @@ describe('payment page: the previous unpaid order', () => {
 
   it('may be paying: no new order is created, the buyer is told, and the order is kept', async () => {
     sessionStorage.setItem(PENDING_ORDER_KEY, 'old-order')
-    cancelReply = { status: 409, body: { code: 'PAYMENT_PENDING', error: 'This order may already be paid' } }
+    cancelReply = pendingReply
     orderReplies = [{ status: 201, body: newOrder }]
     await placeOrder()
-    expect(await screen.findByTestId('previous-order-pending')).toHaveTextContent(/still waiting for payment/)
+    expect(await screen.findByTestId('previous-order-pending')).toHaveTextContent(/earlier order \(CLOLD123\) is still waiting for payment/)
     expect(orderPosts()).toHaveLength(0)
-    expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('old-order')
+    expect(storedId()).toBe('old-order')
   })
 
   it('may be paying: the buyer can choose to place a new order instead', async () => {
     sessionStorage.setItem(PENDING_ORDER_KEY, 'old-order')
-    cancelReply = { status: 409, body: { code: 'PAYMENT_PENDING', error: 'This order may already be paid' } }
+    cancelReply = pendingReply
     orderReplies = [{ status: 201, body: newOrder }]
     await placeOrder()
     fireEvent.click(await screen.findByRole('button', { name: 'Place a new order instead' }))
     await waitFor(() => expect(orderPosts()).toHaveLength(1))
     expect(cancelCalls()).toHaveLength(1)
-    await waitFor(() => expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('new-order'))
+    await waitFor(() => expect(storedId()).toBe('new-order'))
     expect(screen.queryByTestId('previous-order-pending')).toBeNull()
+  })
+
+  it.each([
+    ['loyalty points', { loyaltyPointsUsed: 500, loyaltyDiscountCents: 500 }],
+    ['a gift card', { giftCardId: 'gc-1', giftCardAppliedCents: 1000 }],
+    ['a promo code', { promoCodeId: 'promo-1', promoDiscountCents: 500 }],
+  ])('may be paying while holding %s this order uses: support is offered, not a new order that would be refused', async (_label, extra) => {
+    checkoutData = { ...baseCheckoutData, ...extra }
+    sessionStorage.setItem(PENDING_ORDER_KEY, 'old-order')
+    cancelReply = pendingReply
+    orderReplies = [{ status: 201, body: newOrder }]
+    await placeOrder()
+    const notice = await screen.findByTestId('previous-order-pending')
+    expect(notice).toHaveTextContent(/Contact support/)
+    expect(screen.queryByRole('button', { name: 'Place a new order instead' })).toBeNull()
+    expect(orderPosts()).toHaveLength(0)
+  })
+
+  it('card payment still going through: the buyer is told and never offered a second order', async () => {
+    sessionStorage.setItem(PENDING_ORDER_KEY, 'old-order')
+    cancelReply = { status: 409, body: { code: 'PAYMENT_PROCESSING', error: 'In progress', reference: 'CLOLD123' } }
+    orderReplies = [{ status: 201, body: newOrder }]
+    await placeOrder()
+    expect(await screen.findByTestId('previous-order-pending')).toHaveTextContent(/no need to order again/)
+    expect(screen.queryByRole('button', { name: 'Place a new order instead' })).toBeNull()
+    expect(orderPosts()).toHaveLength(0)
+    expect(storedId()).toBe('old-order')
+  })
+
+  it('is long past checkout (packed, shipped, refunded): it is forgotten and the new order created', async () => {
+    sessionStorage.setItem(PENDING_ORDER_KEY, 'old-order')
+    cancelReply = { status: 409, body: { code: 'ORDER_CLOSED', error: 'This order can no longer be cancelled' } }
+    orderReplies = [{ status: 201, body: newOrder }]
+    await placeOrder()
+    await waitFor(() => expect(orderPosts()).toHaveLength(1))
+    await waitFor(() => expect(storedId()).toBe('new-order'))
+  })
+
+  it('is released with the email it was placed with, even after the buyer changed theirs', async () => {
+    sessionStorage.setItem(PENDING_ORDER_KEY, JSON.stringify({ id: 'old-order', guestEmail: 'old@example.com' }))
+    orderReplies = [{ status: 201, body: newOrder }]
+    await placeOrder()
+    await waitFor(() => expect(orderPosts()).toHaveLength(1))
+    expect(JSON.parse(String((cancelCalls()[0][1] as RequestInit).body))).toEqual({ guestEmail: 'old@example.com' })
+    await waitFor(() =>
+      expect(JSON.parse(sessionStorage.getItem(PENDING_ORDER_KEY) ?? '{}')).toEqual({
+        id: 'new-order',
+        guestEmail: 'guest@example.com',
+      }),
+    )
   })
 
   it.each([
@@ -225,22 +288,22 @@ describe('payment page: the previous unpaid order', () => {
     await placeOrder()
     expect(await screen.findByText(/couldn't check on your earlier unpaid order/)).toBeInTheDocument()
     expect(orderPosts()).toHaveLength(0)
-    expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('old-order')
+    expect(storedId()).toBe('old-order')
   })
 
-  it('is not found: the new order is created (the server refuses one it would price higher)', async () => {
+  it('is not found (gone, or the buyer signed out since): the new order is created', async () => {
     sessionStorage.setItem(PENDING_ORDER_KEY, 'old-order')
     cancelReply = { status: 404, body: { error: 'Order not found' } }
     orderReplies = [{ status: 201, body: newOrder }]
     await placeOrder()
     await waitFor(() => expect(orderPosts()).toHaveLength(1))
-    await waitFor(() => expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('new-order'))
+    await waitFor(() => expect(storedId()).toBe('new-order'))
   })
 
   it('without a previous order, nothing is released', async () => {
     orderReplies = [{ status: 201, body: newOrder }]
     await placeOrder()
-    await waitFor(() => expect(sessionStorage.getItem(PENDING_ORDER_KEY)).toBe('new-order'))
+    await waitFor(() => expect(storedId()).toBe('new-order'))
     expect(orderPosts()).toHaveLength(1)
     expect(cancelCalls()).toHaveLength(0)
   })

@@ -120,11 +120,17 @@ describe('priceOrder', () => {
   it('refuses, rather than quietly charging more, when the points balance is short', () => {
     expect(codeOf(() => priceOrder({ ...base, loyaltyPointsRequested: 1000, loyaltyPointsAvailable: 300 }))).toBe('POINTS_UNAVAILABLE')
     expect(codeOf(() => priceOrder({ ...base, loyaltyPointsRequested: 500 }))).toBe('POINTS_UNAVAILABLE')
+    expect(() => priceOrder({ ...base, loyaltyPointsRequested: 3000, loyaltyPointsAvailable: 1200 })).toThrow(
+      'You have 1,200 loyalty points now, fewer than this order uses.'
+    )
   })
 
   it('refuses, rather than quietly charging more, when the gift card balance is short', () => {
     const card = { id: 'g1', balanceCents: 2000, expiresAt: null, isExpired: false }
     expect(codeOf(() => priceOrder({ ...base, giftCard: card, giftCardRequestedCents: 5000 }))).toBe('GIFT_CARD_INVALID')
+    expect(() => priceOrder({ ...base, giftCard: card, giftCardRequestedCents: 5000 })).toThrow(
+      'Your gift card has $20.00 left now, less than this order uses.'
+    )
     // Only what is left to pay is needed: a card covering that is enough
     expect(priceOrder({ ...base, giftCard: { ...card, balanceCents: 6200 }, giftCardRequestedCents: 9000 }).giftCardDiscountCents).toBe(6200)
   })

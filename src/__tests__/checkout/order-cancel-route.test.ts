@@ -86,11 +86,20 @@ describe('POST /api/orders/[id]/cancel', () => {
     expect(cancelOrderAndRelease).not.toHaveBeenCalled()
   })
 
-  it.each(['PAYMENT_RECEIVED', 'PROCESSING', 'SHIPPED', 'REFUNDED'])('returns 409 ORDER_PAID and releases nothing for a %s order', async (status) => {
+  it('returns 409 ORDER_PAID and releases nothing for a paid order', async () => {
+    db.order.findUnique.mockResolvedValue({ ...stripeOrder, status: 'PAYMENT_RECEIVED' })
+    const res = await post('ord_1', { guestEmail: 'guest@example.com' })
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({ error: 'This order is already paid', code: 'ORDER_PAID' })
+    expect(retrieve).not.toHaveBeenCalled()
+    expect(cancelOrderAndRelease).not.toHaveBeenCalled()
+  })
+
+  it.each(['PROCESSING', 'SHIPPED', 'DELIVERED', 'REFUNDED'])('returns 409 ORDER_CLOSED and releases nothing for a %s order', async (status) => {
     db.order.findUnique.mockResolvedValue({ ...stripeOrder, status })
     const res = await post('ord_1', { guestEmail: 'guest@example.com' })
     expect(res.status).toBe(409)
-    expect(await res.json()).toEqual({ error: 'This order can no longer be cancelled', code: 'ORDER_PAID' })
+    expect(await res.json()).toEqual({ error: 'This order can no longer be cancelled', code: 'ORDER_CLOSED' })
     expect(retrieve).not.toHaveBeenCalled()
     expect(cancel).not.toHaveBeenCalled()
     expect(cancelOrderAndRelease).not.toHaveBeenCalled()
@@ -136,13 +145,28 @@ describe('POST /api/orders/[id]/cancel', () => {
     expect(cancelOrderAndRelease).toHaveBeenCalledWith('ord_1', 'pi_1')
   })
 
-  it.each(['succeeded', 'processing'])('returns 409 and releases nothing when the payment intent is %s', async (status) => {
+  it('returns 409 ORDER_PAID and releases nothing when the payment intent succeeded', async () => {
     db.order.findUnique.mockResolvedValue(stripeOrder)
-    retrieve.mockResolvedValue({ id: 'pi_1', status })
+    retrieve.mockResolvedValue({ id: 'pi_1', status: 'succeeded' })
 
     const res = await post('ord_1', { guestEmail: 'guest@example.com' })
     expect(res.status).toBe(409)
-    expect(await res.json()).toEqual({ error: 'Payment is already in progress for this order', code: 'PAYMENT_PENDING' })
+    expect(await res.json()).toEqual({ error: 'This order is already paid', code: 'ORDER_PAID' })
+    expect(cancel).not.toHaveBeenCalled()
+    expect(cancelOrderAndRelease).not.toHaveBeenCalled()
+  })
+
+  it('returns 409 PAYMENT_PROCESSING and releases nothing while the payment intent is processing', async () => {
+    db.order.findUnique.mockResolvedValue(stripeOrder)
+    retrieve.mockResolvedValue({ id: 'pi_1', status: 'processing' })
+
+    const res = await post('ord_1', { guestEmail: 'guest@example.com' })
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({
+      error: 'Payment is already in progress for this order',
+      code: 'PAYMENT_PROCESSING',
+      reference: 'CLABC123',
+    })
     expect(cancel).not.toHaveBeenCalled()
     expect(cancelOrderAndRelease).not.toHaveBeenCalled()
   })
@@ -152,7 +176,11 @@ describe('POST /api/orders/[id]/cancel', () => {
 
     const res = await post('ord_1', { guestEmail: 'guest@example.com' })
     expect(res.status).toBe(409)
-    expect(await res.json()).toEqual({ error: 'This order may already be paid and cannot be cancelled here', code: 'PAYMENT_PENDING' })
+    expect(await res.json()).toEqual({
+      error: 'This order may already be paid and cannot be cancelled here',
+      code: 'PAYMENT_PENDING',
+      reference: 'CLABC123',
+    })
     expect(cancelOrderAndRelease).not.toHaveBeenCalled()
   })
 

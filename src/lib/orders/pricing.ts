@@ -175,10 +175,11 @@ export function priceOrder(input: PriceOrderInput): PricedOrder {
   // smaller balance (for example points still held by an earlier unpaid order) must never
   // quietly raise the total. Only "more than is left to pay" is trimmed.
   const pointsUsed = Math.max(0, Math.min(nonNegativeInt(input.loyaltyPointsRequested), remainingCents))
-  if (pointsUsed > nonNegativeInt(input.loyaltyPointsAvailable)) {
+  const pointsAvailable = nonNegativeInt(input.loyaltyPointsAvailable)
+  if (pointsUsed > pointsAvailable) {
     throw new OrderPricingError(
       'POINTS_UNAVAILABLE',
-      'Your loyalty points balance has changed. Please go back and review your order.'
+      `You have ${pointsAvailable.toLocaleString('en-US')} loyalty points now, fewer than this order uses. Go back to checkout and change how many points you use.`
     )
   }
   remainingCents -= pointsUsed
@@ -196,7 +197,7 @@ export function priceOrder(input: PriceOrderInput): PricedOrder {
     if (giftCardDiscountCents > card.balanceCents) {
       throw new OrderPricingError(
         'GIFT_CARD_INVALID',
-        'Your gift card balance has changed. Please go back and review your order.'
+        `Your gift card has $${(card.balanceCents / 100).toFixed(2)} left now, less than this order uses. Go back to checkout, remove the card and apply it again.`
       )
     }
     remainingCents -= giftCardDiscountCents

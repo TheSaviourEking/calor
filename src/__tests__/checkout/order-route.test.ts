@@ -195,6 +195,18 @@ describe('POST /api/orders', () => {
     expect(tx.order.create.mock.calls[0][0].data.promotionId).toBe('promo_1')
   })
 
+  it('refuses with POINTS_UNAVAILABLE when the points are spent elsewhere during checkout', async () => {
+    getSession.mockResolvedValue({ customerId: 'cust_1', email: 'me@example.com' })
+    db.customer.findUnique.mockResolvedValue({ id: 'cust_1', email: 'me@example.com', firstName: 'Ada', lastName: 'L' })
+    db.loyaltyAccount.findUnique.mockResolvedValue({ id: 'acct_1', customerId: 'cust_1', points: 500 })
+    tx.loyaltyAccount.updateMany.mockResolvedValue({ count: 0 })
+
+    const res = await post({ ...body, loyaltyPointsUsed: 300 })
+    expect(res.status).toBe(400)
+    expect((await res.json()).code).toBe('POINTS_UNAVAILABLE')
+    expect(tx.order.create).not.toHaveBeenCalled()
+  })
+
   it('records no promo code when none was used', async () => {
     await post({ ...body, guestEmail: 'guest@example.com' })
     expect(tx.order.create.mock.calls[0][0].data.promotionId).toBeNull()

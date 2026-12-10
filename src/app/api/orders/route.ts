@@ -177,7 +177,7 @@ export async function POST(request: NextRequest) {
             },
           })
           if (spent.count !== 1) {
-            throw new OrderPricingError('POINTS_UNAVAILABLE', 'Your loyalty points balance has changed. Please go back and review your order.')
+            throw new OrderPricingError('POINTS_UNAVAILABLE', 'Your loyalty points were just used elsewhere. Go back to checkout and change how many points you use.')
           }
         }
 
