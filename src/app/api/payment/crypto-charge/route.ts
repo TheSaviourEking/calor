@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createCryptoCharge } from '@/lib/payments/coinbase'
 import { stopCardPaymentBeforeSwitch, SWITCH_REFUSED } from '@/lib/payments/stop-intent'
-import { PaymentMethodLockedError } from '@/lib/payments/locked'
+import { PaymentChangedError, PaymentMethodLockedError } from '@/lib/payments/locked'
 import { getSession } from '@/lib/auth/session'
 import { db } from '@/lib/db'
 import { canAccessOrder } from '@/lib/orders/access'
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: SWITCH_REFUSED[refused].error }, { status: SWITCH_REFUSED[refused].status })
     }
 
-    const result = await createCryptoCharge(orderId)
+    const result = await createCryptoCharge(orderId, { paymentRef: order.paymentRef })
 
     return NextResponse.json({
       success: true,
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
       hostedUrl: result.hostedUrl,
     })
   } catch (error) {
-    if (error instanceof PaymentMethodLockedError) {
+    if (error instanceof PaymentMethodLockedError || error instanceof PaymentChangedError) {
       return NextResponse.json({ error: error.message }, { status: 409 })
     }
     console.error('Crypto charge creation error:', error)

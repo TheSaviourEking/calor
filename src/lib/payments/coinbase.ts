@@ -2,7 +2,7 @@ import crypto from 'crypto'
 import { db } from '@/lib/db'
 import { markOrderPaid, cancelOrderAndRelease } from '@/lib/orders/lifecycle'
 import { config } from '@/lib/config'
-import { PaymentMethodLockedError } from '@/lib/payments/locked'
+import { PaymentChangedError, PaymentMethodLockedError } from '@/lib/payments/locked'
 
 interface CoinbaseChargeResponse {
   data: {
@@ -17,7 +17,15 @@ interface CoinbaseChargeResponse {
   }
 }
 
-export async function createCryptoCharge(orderId: string): Promise<{ chargeId: string; hostedUrl: string }> {
+/**
+ * `seen` is the payment state the caller checked (and whose card payment it stopped). The
+ * charge is only attached while the order still has that payment, so a card payment a stale
+ * tab started meanwhile cannot stay payable alongside the crypto charge.
+ */
+export async function createCryptoCharge(
+  orderId: string,
+  seen?: { paymentRef: string | null }
+): Promise<{ chargeId: string; hostedUrl: string }> {
   const order = await db.order.findUnique({
     where: { id: orderId },
   })
@@ -54,12 +62,14 @@ export async function createCryptoCharge(orderId: string): Promise<{ chargeId: s
 
   const charge: CoinbaseChargeResponse = await response.json()
 
-  // Conditional write: bank details may have been issued while we talked to
-  // Coinbase. The charge was never shown to the buyer and expires unpaid.
+  // Conditional write: bank details may have been issued, or a new card payment
+  // started, while we talked to Coinbase. The charge was never shown to the
+  // buyer and expires unpaid.
   const claimed = await db.order.updateMany({
     where: {
       id: orderId,
       status: 'PENDING',
+      paymentRef: seen ? seen.paymentRef : order.paymentRef,
       OR: [{ paymentProvider: null }, { paymentProvider: { not: 'bank_transfer' } }],
     },
     data: {
@@ -74,6 +84,7 @@ export async function createCryptoCharge(orderId: string): Promise<{ chargeId: s
     if (current?.status === 'PENDING' && current.paymentProvider === 'bank_transfer') {
       throw new PaymentMethodLockedError('bank_transfer')
     }
+    if (current?.status === 'PENDING') throw new PaymentChangedError()
     throw new Error('Order is not awaiting payment')
   }
 

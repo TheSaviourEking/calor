@@ -71,6 +71,8 @@ describe('POST /api/payment/crypto-charge: switching from card', () => {
     const res = await post()
     expect(res.status).toBe(200)
     expect(stopUnpaidIntent.mock.invocationCallOrder[0]).toBeLessThan(createCryptoCharge.mock.invocationCallOrder[0])
+    // The charge is pinned to the card payment that was just stopped
+    expect(createCryptoCharge).toHaveBeenCalledWith('ord_1', { paymentRef: 'pi_1' })
   })
 
   it('checks nothing for an order with no card payment', async () => {

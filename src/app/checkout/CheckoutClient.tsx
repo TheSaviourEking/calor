@@ -889,7 +889,7 @@ export default function CheckoutClient({
                     Shipping
                   </span>
                   <span className="font-body text-charcoal text-sm">
-                    {shipping === 0 || promoCode?.type === "free_shipping"
+                    {shipping === 0 || (promoApplies && promoCode?.type === "free_shipping")
                       ? "Free"
                       : formatPrice(shipping)}
                   </span>

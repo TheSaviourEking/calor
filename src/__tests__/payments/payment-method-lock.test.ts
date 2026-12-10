@@ -27,7 +27,7 @@ import { POST as createIntent } from '@/app/api/payment/create-intent/route'
 import { POST as createCharge } from '@/app/api/payment/crypto-charge/route'
 import { createPaymentIntent } from '@/lib/payments/stripe'
 import { createCryptoCharge } from '@/lib/payments/coinbase'
-import { PaymentMethodLockedError } from '@/lib/payments/locked'
+import { PaymentChangedError, PaymentMethodLockedError } from '@/lib/payments/locked'
 
 const coinbaseMessage =
   'This order is waiting for your crypto payment. To pay another way, go back and place the order again.'
@@ -149,9 +149,21 @@ describe('payment method lock', () => {
       where: {
         id: 'ord_1',
         status: 'PENDING',
+        paymentRef: null,
         OR: [{ paymentProvider: null }, { paymentProvider: { not: 'bank_transfer' } }],
       },
       data: { paymentMethod: 'crypto', paymentProvider: 'coinbase', paymentRef: 'ch_1' },
     })
+  })
+
+  it('createCryptoCharge refuses, safe to retry, when a new card payment started meanwhile', async () => {
+    db.order.findUnique
+      .mockResolvedValueOnce({ ...pendingOrder, paymentProvider: 'stripe', paymentRef: 'pi_2' })
+      .mockResolvedValueOnce({ status: 'PENDING', paymentProvider: 'stripe' })
+    fetchSpy.mockResolvedValue({ json: async () => ({ data: { id: 'ch_1', hosted_url: 'https://pay.example/ch_1' } }) })
+    db.order.updateMany.mockResolvedValue({ count: 0 })
+    // The caller stopped pi_1; the claim is pinned to it, not to the pi_2 read here
+    await expect(createCryptoCharge('ord_1', { paymentRef: 'pi_1' })).rejects.toBeInstanceOf(PaymentChangedError)
+    expect(db.order.updateMany.mock.calls[0][0].where.paymentRef).toBe('pi_1')
   })
 })

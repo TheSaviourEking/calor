@@ -95,6 +95,19 @@ describe('POST /api/payment/bank-transfer: switching from card', () => {
     expect(res.status).toBe(200)
     expect(stopUnpaidIntent).toHaveBeenCalledWith('pi_1')
     expect(stopUnpaidIntent.mock.invocationCallOrder[0]).toBeLessThan(db.order.updateMany.mock.invocationCallOrder[0])
+    expect(db.order.updateMany.mock.calls[0][0].where.paymentRef).toBe('pi_1')
+  })
+
+  it('refuses, safe to retry, when a stale tab started a new card payment meanwhile', async () => {
+    db.order.findUnique
+      .mockResolvedValueOnce(cardOrder)
+      .mockResolvedValueOnce({ status: 'PENDING', paymentProvider: 'stripe' })
+    stopUnpaidIntent.mockResolvedValue('stopped')
+    db.order.updateMany.mockResolvedValue({ count: 0 })
+    const res = await post({ orderId: 'ord_1', guestEmail: 'guest@example.com' })
+    expect(res.status).toBe(409)
+    expect((await res.json()).error).toBe('The payment for this order just changed. Please try again.')
+    expect(sendBankTransferInstructionsFor).not.toHaveBeenCalled()
   })
 })
 
@@ -158,6 +171,7 @@ describe('POST /api/payment/bank-transfer', () => {
       where: {
         id: 'ord_1',
         status: 'PENDING',
+        paymentRef: null,
         OR: [{ paymentProvider: null }, { paymentProvider: 'stripe' }],
       },
       data: {
