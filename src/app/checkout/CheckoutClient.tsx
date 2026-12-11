@@ -18,7 +18,7 @@ import {
   Star,
   Sparkles,
 } from "lucide-react";
-import { useCartStore, useLocaleStore, useCheckoutStore } from "@/stores";
+import { useCartStore, useLocaleStore, useCheckoutStore, useAuthStore } from "@/stores";
 import { toast } from "sonner";
 import AddressAutocomplete from "@/components/checkout/AddressAutocomplete";
 import Link from "next/link";
@@ -76,6 +76,14 @@ export default function CheckoutClient({
     phone: "",
   });
   const destination = shippingCountry(formData.country) ?? SHIPPING_COUNTRIES[0];
+
+  // Signed in: order updates go to the account's email unless changed. Guests type one.
+  const customer = useAuthStore((s) => s.customer);
+  useEffect(() => {
+    if (customer?.email) {
+      setFormData((current) => (current.email ? current : { ...current, email: customer.email }));
+    }
+  }, [customer?.email]);
 
   // Gift options
   const [isGift, setIsGift] = useState(false);
@@ -312,6 +320,18 @@ export default function CheckoutClient({
                   Order updates will be sent to this email. Your email is never
                   shared.
                 </p>
+                {!customer && (
+                  <p className="font-body text-warm-gray text-xs mt-2">
+                    No account needed.{" "}
+                    <Link
+                      href="/account?redirect=%2Fcheckout"
+                      className="text-terracotta hover:underline"
+                    >
+                      Have one? Sign in
+                    </Link>{" "}
+                    to use your points and keep the order in your account.
+                  </p>
+                )}
               </div>
 
               {/* Shipping */}

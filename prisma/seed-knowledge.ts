@@ -103,7 +103,7 @@ const knowledgeEntries = [
     },
     {
         question: 'Can I browse and shop anonymously?',
-        answer: 'You can browse the whole shop without an account. To place an order you need one, and it only takes an email address and a password.\n\nOrders ship in plain packaging by default, and card payments show a neutral name on your statement.',
+        answer: 'Yes. You can browse and buy without an account: at checkout you only give an email address for order updates.\n\nOrders ship in plain packaging by default, and card payments show a neutral name on your statement. An account is optional; it adds order history, a wishlist and points.',
         category: 'privacy',
         keywords: 'anonymous,guest,without account,no account,browse privately,guest checkout',
         intent: 'privacy_security',
@@ -139,7 +139,7 @@ const knowledgeEntries = [
     // ==========================================
     {
         question: 'How do I create an account?',
-        answer: 'It takes a minute:\n\n1. Click the **account icon** at the top of the page\n2. Choose **Sign up**, then enter your details and a password\n3. Open the email we send you and confirm your address\n\nYou need an account to place an order. It also gives you order tracking, a wishlist and points on your purchases.',
+        answer: 'It takes a minute:\n\n1. Click the **account icon** at the top of the page\n2. Choose **Sign up**, then enter your details and a password\n3. Open the email we send you and confirm your address\n\nYou don\'t need an account to buy, but it gives you order history, a wishlist and points on your purchases.',
         category: 'account',
         keywords: 'create account,sign up,register,new account,join',
         intent: 'account_help',

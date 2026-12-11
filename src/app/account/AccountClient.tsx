@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { Loader2, Mail, CheckCircle } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth'
 
-export default function AccountClient() {
+export default function AccountClient({ next = '/account/orders' }: { next?: string }) {
     const router = useRouter()
     const { setCustomer } = useAuthStore()
     const [isLogin, setIsLogin] = useState(true)
@@ -59,7 +59,7 @@ export default function AccountClient() {
             }
 
             router.refresh()
-            router.push('/account/orders')
+            router.push(next)
         } catch {
             setError('Something went wrong. Please try again.')
         } finally {

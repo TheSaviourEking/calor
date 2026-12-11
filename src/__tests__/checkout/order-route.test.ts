@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
 const { db, tx, getSession, sendOrderConfirmationFor } = vi.hoisted(() => {
@@ -68,7 +68,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   // The limiter warns once when Upstash is not configured
   vi.spyOn(console, 'warn').mockImplementation(() => {})
-  process.env.GUEST_CHECKOUT_ENABLED = 'true'
   getSession.mockResolvedValue(null)
   db.customer.findUnique.mockResolvedValue(null)
   db.product.findMany.mockResolvedValue([product])
@@ -95,10 +94,6 @@ beforeEach(() => {
   sendOrderConfirmationFor.mockResolvedValue(undefined)
 })
 
-afterEach(() => {
-  delete process.env.GUEST_CHECKOUT_ENABLED
-})
-
 describe('POST /api/orders', () => {
   it('rejects a request with no session and no guest email', async () => {
     const res = await post(body)
@@ -106,17 +101,17 @@ describe('POST /api/orders', () => {
     expect(db.$transaction).not.toHaveBeenCalled()
   })
 
-  it('requires sign-in when guest checkout is not enabled', async () => {
-    delete process.env.GUEST_CHECKOUT_ENABLED
-
+  it('needs no sign-in: an email is enough to order as a guest', async () => {
     const res = await post({ ...body, guestEmail: 'guest@example.com' })
-    expect(res.status).toBe(401)
-    expect(await res.json()).toEqual({ error: 'Please sign in to place an order' })
-    expect(db.$transaction).not.toHaveBeenCalled()
+    expect(res.status).toBe(200)
+    const order = tx.order.create.mock.calls[0][0].data
+    expect(order.customerId).toBeNull()
+    expect(order.guestEmail).toBe('guest@example.com')
+    // Points are for accounts only
+    expect(order.loyaltyPointsEarned).toBe(0)
   })
 
-  it('lets a signed-in buyer order when guest checkout is not enabled', async () => {
-    delete process.env.GUEST_CHECKOUT_ENABLED
+  it('lets a signed-in buyer order', async () => {
     getSession.mockResolvedValue({ customerId: 'cust_1', email: 'me@example.com' })
     db.customer.findUnique.mockResolvedValue({ id: 'cust_1' })
 
