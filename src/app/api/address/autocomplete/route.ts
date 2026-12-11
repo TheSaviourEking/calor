@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { SHIPPING_COUNTRIES } from '@/lib/shipping/countries'
 
 // GET /api/address/autocomplete - Get address suggestions from Google Places
 export async function GET(request: NextRequest) {
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest) {
         key: apiKey,
         types: 'address',
         language: 'en',
-        components: 'country:us|country:uk|country:ca|country:au',
+        components: SHIPPING_COUNTRIES.map((c) => `country:${c.code.toLowerCase()}`).join('|'),
       })
     )
 

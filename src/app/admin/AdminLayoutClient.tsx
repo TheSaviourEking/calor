@@ -4,10 +4,25 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-    Package, ShoppingBag, Users, MessageSquare,
-    BarChart3, Mail, Menu, X, Target, Code, LogOut, User,
-    Beaker, Star, RotateCcw, FileText, Tag, Calendar,
-    Gift, Shield
+  Package,
+  ShoppingBag,
+  Users,
+  MessageSquare,
+  BarChart3,
+  Mail,
+  Menu,
+  X,
+  Target,
+  Code,
+  LogOut,
+  User,
+  Beaker,
+  Star,
+  RotateCcw,
+  FileText,
+  Tag,
+  Gift,
+  Shield,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useAuthStore } from '@/stores/auth'
@@ -26,7 +41,6 @@ const adminNavItems = [
     // Operations
     { href: '/admin/orders', label: 'Orders', icon: ShoppingBag },
     { href: '/admin/returns', label: 'Returns', icon: RotateCcw },
-    { href: '/admin/subscriptions', label: 'Subscriptions', icon: Calendar },
     // Content
     { href: '/admin/blog', label: 'Blog', icon: FileText },
     { href: '/admin/promotions', label: 'Promotions', icon: Tag },
@@ -34,7 +48,6 @@ const adminNavItems = [
     { href: '/admin/customers', label: 'Customers', icon: Users },
     { href: '/admin/segments', label: 'Segments', icon: Target },
     { href: '/admin/reviews', label: 'Reviews', icon: Star },
-    { href: '/admin/consultations', label: 'Consultations', icon: Calendar },
     { href: '/admin/gift-cards', label: 'Gift Cards', icon: Gift },
     // Communications
     { href: '/admin/support', label: 'Support Tickets', icon: MessageSquare },

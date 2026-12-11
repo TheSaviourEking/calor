@@ -1,6 +1,6 @@
 'use client'
 
-import { Gift, Star, TrendingUp, Clock, Award } from 'lucide-react'
+import { Gift, Star, TrendingUp, Clock } from 'lucide-react'
 import Link from 'next/link'
 
 export interface Transaction {
@@ -30,13 +30,6 @@ export default function LoyaltyClient({ initialAccount }: { initialAccount: Loya
 
   const formatPrice = (cents: number) => `$${(cents / 100).toFixed(2)}`
 
-  const tierStyles: Record<string, { bg: string; text: string; icon: string }> = {
-    bronze: { bg: 'bg-amber-100', text: 'text-amber-800', icon: 'text-amber-600' },
-    silver: { bg: 'bg-gray-100', text: 'text-gray-700', icon: 'text-gray-500' },
-    gold: { bg: 'bg-yellow-50', text: 'text-yellow-700', icon: 'text-yellow-500' },
-    platinum: { bg: 'bg-slate-100', text: 'text-slate-700', icon: 'text-slate-400' },
-  }
-
   const formatDate = (date: string) => {
     return new Date(date).toLocaleDateString('en-US', {
       month: 'short',
@@ -53,8 +46,6 @@ export default function LoyaltyClient({ initialAccount }: { initialAccount: Loya
     )
   }
 
-  const tierStyle = tierStyles[account.tier] || tierStyles.bronze
-
   return (
     <>
       {/* Header */}
@@ -66,12 +57,12 @@ export default function LoyaltyClient({ initialAccount }: { initialAccount: Loya
           Loyalty Rewards
         </h1>
         <p className="font-body text-warm-gray">
-          Earn points with every purchase. 100 points = $1 credit.
+          Earn 1 point for every $1 you spend, added once your order is delivered. 100 points = $1 credit.
         </p>
       </div>
 
       {/* Points Overview */}
-      <div className="grid md:grid-cols-3 gap-6 mb-8">
+      <div className="grid md:grid-cols-2 gap-6 mb-8">
         {/* Current Points */}
         <div className="p-6 bg-cream border border-sand">
           <div className="flex items-center gap-3 mb-2">
@@ -95,57 +86,6 @@ export default function LoyaltyClient({ initialAccount }: { initialAccount: Loya
           <p className="font-display text-charcoal text-4xl" style={{ fontWeight: 400 }}>
             {account.totalEarned.toLocaleString()}
           </p>
-        </div>
-
-        {/* Current Tier */}
-        <div className={`p-6 ${tierStyle.bg} border border-sand`}>
-          <div className="flex items-center gap-3 mb-2">
-            <Award className={`w-5 h-5 ${tierStyle.icon}`} />
-            <span className={`font-body text-sm ${tierStyle.text}`}>Current Tier</span>
-          </div>
-          <p className={`font-display text-4xl capitalize ${tierStyle.text}`} style={{ fontWeight: 400 }}>
-            {account.tier}
-          </p>
-          {account.nextTier && (
-            <div className="mt-2">
-              <div className="flex justify-between text-xs mb-1">
-                <span className={`font-body ${tierStyle.text}`}>Progress to {account.nextTier}</span>
-                <span className={`font-body ${tierStyle.text}`}>{account.pointsToNextTier} pts to go</span>
-              </div>
-              <div className="h-2 bg-white/50 overflow-hidden">
-                <div
-                  className="h-full bg-terracotta transition-all"
-                  style={{ width: `${account.progressToNextTier}%` }}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Tier Benefits */}
-      <div className="mb-8 p-6 bg-sand/20 border border-sand">
-        <h3 className="font-body text-charcoal mb-4">Tier Benefits</h3>
-        <div className="grid md:grid-cols-4 gap-4">
-          <div className="p-4 bg-cream/50">
-            <p className="font-body text-amber-700 text-sm font-medium">Bronze</p>
-            <p className="font-body text-warm-gray text-xs mt-1">0-499 points</p>
-          </div>
-          <div className="p-4 bg-cream/50">
-            <p className="font-body text-gray-700 text-sm font-medium">Silver</p>
-            <p className="font-body text-warm-gray text-xs mt-1">500-999 points</p>
-            <p className="font-body text-terracotta text-xs mt-1">+ 5% bonus points</p>
-          </div>
-          <div className="p-4 bg-cream/50">
-            <p className="font-body text-yellow-700 text-sm font-medium">Gold</p>
-            <p className="font-body text-warm-gray text-xs mt-1">1,000-2,499 points</p>
-            <p className="font-body text-terracotta text-xs mt-1">+ 10% bonus points</p>
-          </div>
-          <div className="p-4 bg-cream/50">
-            <p className="font-body text-slate-700 text-sm font-medium">Platinum</p>
-            <p className="font-body text-warm-gray text-xs mt-1">2,500+ points</p>
-            <p className="font-body text-terracotta text-xs mt-1">+ 15% bonus points</p>
-          </div>
         </div>
       </div>
 

@@ -27,6 +27,10 @@ describe('isSwitchedOff', () => {
     '/admin/vip', '/admin/wellness-test',
     '/api/wellness/patterns', '/api/wellness/challenges/abc', '/api/vip/tiers', '/api/vip/progress',
     '/api/couples', '/api/registry', '/api/registry/abc/purchases', '/api/registry/slug/s',
+    // Switched off 2026-12-10
+    '/subscriptions', '/api/subscriptions', '/api/subscriptions/plans', '/admin/subscriptions',
+    '/consultations', '/api/consultations', '/api/consultants', '/admin/consultations',
+    '/account/referrals', '/api/referrals/stats',
   ])('switches off %s', (path) => {
     expect(isSwitchedOff(path)).toBe(true)
   })
@@ -35,6 +39,8 @@ describe('isSwitchedOff', () => {
     '/', '/account', '/account/orders', '/account/rewards', '/account/loyalty', '/account/wishlist',
     '/admin', '/admin/products', '/api/points/rewards', '/api/products', '/shop/couples',
     '/registry-guide', '/api/couples-x', '/account/vipx',
+    // Stripe still reports on any subscription already paid for
+    '/api/stripe/webhook', '/account/security', '/api/account',
   ])('leaves %s on', (path) => {
     expect(isSwitchedOff(path)).toBe(false)
   })
@@ -100,6 +106,9 @@ describe('nothing links to a switched-off page', () => {
     'app/account/wellness', 'app/account/vip', 'app/account/couple', 'app/account/toys',
     'app/registry', 'app/admin/vip', 'app/admin/wellness-test', 'app/admin/changelog',
     'app/api/wellness', 'app/api/vip', 'app/api/couples', 'app/api/registry',
+    'app/subscriptions', 'app/admin/subscriptions', 'app/api/subscriptions', 'lib/payments/stripe-subscriptions.ts',
+    'app/consultations', 'app/admin/consultations', 'app/api/consultations', 'app/api/consultants',
+    'app/account/referrals', 'app/api/referrals',
     '__tests__', 'lib/switched-off.ts', 'lib/features.ts',
   ].map((p) => join(root, p))
 

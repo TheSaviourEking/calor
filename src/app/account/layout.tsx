@@ -89,7 +89,6 @@ function MobileAccountNav({ pathname }: { pathname: string }) {
     { label: 'Orders', href: '/account/orders' },
     { label: 'Wishlist', href: '/account/wishlist' },
     { label: 'Rewards', href: '/account/rewards' },
-    { label: 'Referrals', href: '/account/referrals' },
     { label: 'Support', href: '/account/support' },
     { label: 'Security', href: '/account/security' },
     { label: 'Sessions', href: '/account/sessions' },

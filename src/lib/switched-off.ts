@@ -24,6 +24,18 @@ export const SWITCHED_OFF_PATHS = [
   // Couples
   '/account/couple',
   '/api/couples',
+  // Subscriptions, Consultations and Referrals, switched off 2026-12-10 by the founder:
+  // subscription plans would take payment with no catalogue to fill a box, consultations
+  // book without payment and have no consultants, referrals reward nothing.
+  '/subscriptions',
+  '/api/subscriptions',
+  '/admin/subscriptions',
+  '/consultations',
+  '/api/consultations',
+  '/api/consultants',
+  '/admin/consultations',
+  '/account/referrals',
+  '/api/referrals',
 ] as const
 
 /** Where the proxy rewrites switched-off pages; no route exists there, so the 404 page renders. */

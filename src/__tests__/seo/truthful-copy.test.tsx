@@ -95,3 +95,19 @@ describe('seeded help answers', () => {
     expect(STATEMENT_DESCRIPTOR).not.toBe('CAL')
   })
 })
+
+describe('security claims', () => {
+  const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
+
+  it('says 256-bit only about the backups, which age encrypts with 256-bit keys', () => {
+    const privacy = read('src/app/legal/privacy/page.tsx')
+    expect(privacy).not.toMatch(/SSL|encrypted servers|encrypted at rest/i)
+    expect(privacy.match(/256-bit[^.]*\./g)).toEqual(['256-bit keys before they leave the server.'])
+  })
+
+  it('trust badges claim an encrypted connection, not a key length', () => {
+    for (const rel of ['src/app/checkout/CheckoutClient.tsx', 'src/components/home/PaymentTrust.tsx']) {
+      expect(read(rel), rel).not.toMatch(/256-bit|SSL/)
+    }
+  })
+})

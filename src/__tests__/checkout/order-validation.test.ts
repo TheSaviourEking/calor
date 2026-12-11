@@ -6,10 +6,10 @@ const validOrder = {
     { productId: 'prod_1', quantity: 2 },
   ],
   shippingAddress: {
-    line1: '123 Main St',
-    city: 'London',
-    postcode: 'SW1A 1AA',
-    country: 'GB',
+    line1: '12 Admiralty Way',
+    city: 'Lekki',
+    state: 'Lagos',
+    country: 'NG',
   },
   paymentMethod: 'card' as const,
   isGuest: false,
@@ -106,5 +106,30 @@ describe('Order Validation', () => {
       },
     })
     expect(result.success).toBe(false)
+  })
+
+  describe('shipping destination (Nigeria only, 2026-12-10)', () => {
+    const withAddress = (address: Record<string, unknown>) =>
+      orderCreateSchema.safeParse({ ...validOrder, shippingAddress: { ...validOrder.shippingAddress, ...address } })
+
+    it('accepts a Nigerian address with no postcode', () => {
+      expect(withAddress({ postcode: undefined }).success).toBe(true)
+      expect(withAddress({ postcode: '' }).success).toBe(true)
+      expect(withAddress({ state: 'Federal Capital Territory', city: 'Abuja' }).success).toBe(true)
+    })
+
+    it.each(['US', 'GB', 'GH', 'ZA', 'CA', 'AU'])('refuses %s: not a country we ship to yet', (country) => {
+      const result = withAddress({ country, state: null, postcode: '12345' })
+      expect(result.success).toBe(false)
+      if (!result.success) {
+        expect(result.error.issues.some((i) => i.message === "We don't ship to this country yet")).toBe(true)
+      }
+    })
+
+    it.each([null, '', 'LA', 'Lagos State', 'California'])('refuses state %s: not on the Nigerian list', (state) => {
+      const result = withAddress({ state })
+      expect(result.success).toBe(false)
+      if (!result.success) expect(result.error.issues[0].path).toEqual(['shippingAddress', 'state'])
+    })
   })
 })

@@ -704,7 +704,7 @@ async function generateIntentResponse(
             if (order.status === 'PROCESSING') content += '\nWe\'re preparing your order for shipment. You\'ll receive tracking soon!'
             else if (order.status === 'SHIPPED') content += '\nYour order is on its way!'
           } else {
-            content = 'I don\'t see any recent orders on your account. You can track a guest order using your order reference number.'
+            content = 'I don\'t see any recent orders on your account. You can also track any order with its reference number (it starts with CAL-) on the Track Order page.'
           }
         } catch {
           content = 'I\'m having trouble looking up your orders right now. Please check your account dashboard.'
